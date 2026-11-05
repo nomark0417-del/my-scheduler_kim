@@ -22,15 +22,13 @@ export default function HomePage() {
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // 상단 탭: 'today'(오늘), 'week'(이번 주), 'month'(월간 달력)
   const [activeTab, setActiveTab] = useState<"today" | "week" | "month">("today");
   const [hideCompleted, setHideCompleted] = useState(false);
 
-  // 날짜 관련 상태 (Next.js prerender 에러 방지를 위해 useEffect에서 초기화)
   const [todayString, setTodayString] = useState("");
+  const [todayFormatted, setTodayFormatted] = useState("");
   const [selectedDate, setSelectedDate] = useState("");
 
-  // 1. 초기 데이터 및 로그인 상태 불러오기
   const fetchSchedules = async () => {
     try {
       const {
@@ -69,15 +67,17 @@ export default function HomePage() {
     const dd = String(now.getDate()).padStart(2, "0");
     const today = `${yyyy}-${mm}-${dd}`;
 
+    const weekDays = ["일", "월", "화", "수", "목", "금", "토"];
+    const dayName = weekDays[now.getDay()];
+
     setTodayString(today);
     setSelectedDate(today);
+    setTodayFormatted(`${yyyy}. ${mm}. ${dd} (${dayName})`);
 
     fetchSchedules();
   }, []);
 
-  // 2. 완료 상태 토글 (Supabase 즉시 반영)
   const toggleComplete = async (id: string, currentStatus: boolean) => {
-    // 화면에 먼저 반영 (빠른 체감 속도)
     setSchedules((prev) =>
       prev.map((item) =>
         item.id === id ? { ...item, is_completed: !currentStatus } : item
@@ -91,11 +91,10 @@ export default function HomePage() {
 
     if (error) {
       alert("상태 변경 실패: " + error.message);
-      fetchSchedules(); // 실패 시 원상 복구
+      fetchSchedules();
     }
   };
 
-  // 3. 일정 삭제
   const deleteSchedule = async (id: string, title: string) => {
     if (!confirm(`'${title}' 일정을 삭제하시겠습니까?`)) return;
 
@@ -108,7 +107,6 @@ export default function HomePage() {
     }
   };
 
-  // 4. 로그아웃
   const handleLogout = async () => {
     await supabase.auth.signOut();
     setUser(null);
@@ -116,24 +114,21 @@ export default function HomePage() {
     router.push("/login");
   };
 
-  // 필터 처리 (완료 건 숨기기)
   const filterList = (list: Schedule[]) =>
     list.filter((item) => (hideCompleted ? !item.is_completed : true));
 
-  // 오늘 날짜 기준 데이터
   const todaySchedules = filterList(
     schedules.filter((item) => item.date === todayString)
   );
   const todayTodos = todaySchedules.filter((item) => !item.start_time);
   const todayTimed = todaySchedules.filter((item) => item.start_time);
 
-  // 이번 주(월요일 시작) 날짜 목록 생성
   const getWeekDates = () => {
     if (!todayString) return [];
     const [y, m, d] = todayString.split("-").map(Number);
     const curr = new Date(y, m - 1, d);
     const day = curr.getDay();
-    const diff = curr.getDate() - day + (day === 0 ? -6 : 1); // 월요일 계산
+    const diff = curr.getDate() - day + (day === 0 ? -6 : 1);
 
     const monday = new Date(curr.setDate(diff));
     const week = [];
@@ -147,7 +142,8 @@ export default function HomePage() {
       const dd = String(nextDate.getDate()).padStart(2, "0");
       week.push({
         dateStr: `${yyyy}-${mm}-${dd}`,
-        label: `${mm}/${dd} (${weekDays[i]})`,
+        label: `${mm}.${dd}`,
+        dayName: weekDays[i],
         isToday: `${yyyy}-${mm}-${dd}` === todayString,
       });
     }
@@ -157,28 +153,28 @@ export default function HomePage() {
   const weekList = getWeekDates();
 
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900 pb-28">
-      {/* 1. 상단 헤더 */}
-      <header className="sticky top-0 z-10 bg-white border-b border-slate-200 px-5 py-4 shadow-sm">
-        <div className="max-w-xl mx-auto flex items-center justify-between">
+    <main className="min-h-screen bg-[#FBF9F5] text-[#2D2A26] pb-32 font-sans selection:bg-[#EBE5DC]">
+      {/* 1. 상단 아날로그 헤더 */}
+      <header className="sticky top-0 z-10 bg-[#FBF9F5]/90 backdrop-blur-md border-b border-[#EBE5DC] px-6 py-5">
+        <div className="max-w-xl mx-auto flex items-end justify-between">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-800">
-              나만의 스케줄러
+            <span className="text-[11px] font-semibold tracking-[0.2em] text-[#8C827A] uppercase block mb-1">
+              Personal Journal & Planner
+            </span>
+            <h1 className="text-2xl font-bold tracking-tight text-[#23201D]">
+              나의 스케줄러
             </h1>
-            <p className="text-sm text-slate-500 mt-0.5">
-              {todayString ? `${todayString} 기준` : "일정 관리"}
-            </p>
           </div>
 
-          <div>
+          <div className="flex items-center gap-3">
             {user ? (
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-slate-500 hidden sm:inline">
-                  {user.email}
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-[#8C827A] hidden sm:inline">
+                  {user.email?.split("@")[0]}
                 </span>
                 <button
                   onClick={handleLogout}
-                  className="text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors"
+                  className="text-xs font-medium text-[#736B63] hover:text-[#23201D] border border-[#DDD6CC] bg-white/70 px-3 py-1.5 rounded-lg transition-colors"
                 >
                   로그아웃
                 </button>
@@ -186,7 +182,7 @@ export default function HomePage() {
             ) : (
               <Link
                 href="/login"
-                className="text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 px-3.5 py-1.5 rounded-lg transition-colors"
+                className="text-xs font-semibold text-white bg-[#2D2A26] hover:bg-[#1E1C1A] px-3.5 py-1.5 rounded-lg transition-colors"
               >
                 로그인
               </Link>
@@ -195,186 +191,121 @@ export default function HomePage() {
         </div>
       </header>
 
-      <div className="max-w-xl mx-auto px-4 mt-5 space-y-5">
-        {/* 비로그인 알림 배너 */}
-        {!loading && !user && (
-          <div className="bg-amber-50 border border-amber-200 p-4 rounded-xl text-amber-900 flex justify-between items-center">
-            <span className="text-sm font-medium">
-              로그인 후 나만의 일정을 안전하게 저장해 보세요.
-            </span>
-            <Link
-              href="/login"
-              className="text-xs font-bold text-white bg-amber-600 px-3 py-1.5 rounded-lg hover:bg-amber-700"
-            >
-              로그인하기
-            </Link>
-          </div>
-        )}
+      <div className="max-w-xl mx-auto px-5 mt-6 space-y-6">
+        {/* 2. 오늘 날짜 & 상태 요약 바 */}
+        <div className="flex items-baseline justify-between border-b border-[#EBE5DC] pb-3">
+          <p className="text-sm font-medium text-[#59524C]">
+            {todayFormatted || "오늘의 일정"}
+          </p>
+          <label className="flex items-center gap-2 text-xs font-medium text-[#736B63] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={hideCompleted}
+              onChange={(e) => setHideCompleted(e.target.checked)}
+              className="w-3.5 h-3.5 rounded accent-[#2D2A26] cursor-pointer"
+            />
+            완료 항목 숨기기
+          </label>
+        </div>
 
-        {/* 2. 상단 탭 (오늘 / 이번 주 / 월간 달력) */}
-        <nav className="flex bg-slate-200 p-1.5 rounded-xl font-medium">
+        {/* 3. 정갈한 탭 메뉴 */}
+        <nav className="flex bg-[#EFEBE4] p-1 rounded-xl">
           <button
             onClick={() => setActiveTab("today")}
-            className={`flex-1 py-2.5 rounded-lg text-base transition-all ${
+            className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${
               activeTab === "today"
-                ? "bg-white text-slate-900 shadow-sm font-bold"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-white text-[#23201D] shadow-sm font-bold"
+                : "text-[#736B63] hover:text-[#23201D]"
             }`}
           >
             오늘
           </button>
           <button
             onClick={() => setActiveTab("week")}
-            className={`flex-1 py-2.5 rounded-lg text-base transition-all ${
+            className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${
               activeTab === "week"
-                ? "bg-white text-slate-900 shadow-sm font-bold"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-white text-[#23201D] shadow-sm font-bold"
+                : "text-[#736B63] hover:text-[#23201D]"
             }`}
           >
             이번 주
           </button>
           <button
             onClick={() => setActiveTab("month")}
-            className={`flex-1 py-2.5 rounded-lg text-base transition-all ${
+            className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${
               activeTab === "month"
-                ? "bg-white text-slate-900 shadow-sm font-bold"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-white text-[#23201D] shadow-sm font-bold"
+                : "text-[#736B63] hover:text-[#23201D]"
             }`}
           >
             월간 달력
           </button>
         </nav>
 
-        {/* 3. 완료 항목 숨기기 필터 */}
-        <div className="flex items-center justify-between px-1">
-          <span className="text-sm text-slate-500">
-            {activeTab === "today" && `오늘의 일정: ${todaySchedules.length}개`}
-            {activeTab === "week" && "한 주간의 일정"}
-            {activeTab === "month" && `선택 날짜: ${selectedDate}`}
-          </span>
-          <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={hideCompleted}
-              onChange={(e) => setHideCompleted(e.target.checked)}
-              className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
-            />
-            완료 항목 숨기기
-          </label>
-        </div>
-
-        {/* 4. [오늘] 탭 내용 */}
+        {/* 4. [오늘] 탭 화면 */}
         {activeTab === "today" && (
           <div className="space-y-6">
-            {/* 시간 없는 오늘의 할 일 */}
-            <section className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-              <h2 className="text-base font-bold text-slate-700 mb-3 flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-                오늘의 할 일 (체크리스트)
-              </h2>
+            {/* 할 일(체크리스트) */}
+            <section className="bg-white rounded-2xl border border-[#EBE5DC] p-5 shadow-[0_2px_12px_-4px_rgba(45,42,38,0.04)]">
+              <div className="flex items-center justify-between mb-4 pb-2 border-b border-[#F2EEE9]">
+                <h2 className="text-sm font-bold tracking-wide text-[#59524C] uppercase">
+                  오늘의 할 일
+                </h2>
+                <span className="text-xs font-medium text-[#A39B91]">
+                  {todayTodos.filter((t) => t.is_completed).length} / {todayTodos.length}
+                </span>
+              </div>
 
               {todayTodos.length === 0 ? (
-                <p className="text-slate-400 text-sm py-4 text-center">
+                <p className="text-xs text-[#A39B91] py-4 text-center">
                   등록된 할 일이 없습니다.
                 </p>
               ) : (
-                <div className="space-y-2">
+                <div className="divide-y divide-[#F5F2EC]">
                   {todayTodos.map((item) => (
                     <div
                       key={item.id}
-                      className={`flex items-start justify-between gap-3 p-3.5 rounded-xl border transition-all ${
-                        item.is_completed
-                          ? "bg-slate-50 border-slate-200 opacity-60"
-                          : "bg-white border-slate-200 hover:border-slate-300"
-                      }`}
+                      className="flex items-start justify-between py-3.5 group transition-colors"
                     >
                       <div
                         onClick={() => toggleComplete(item.id, item.is_completed)}
                         className="flex items-start gap-3 flex-1 cursor-pointer"
                       >
-                        <input
-                          type="checkbox"
-                          checked={item.is_completed}
-                          onChange={() => {}}
-                          className="w-5 h-5 mt-0.5 rounded text-blue-600 cursor-pointer"
-                        />
+                        <div
+                          className={`w-5 h-5 mt-0.5 rounded border flex items-center justify-center transition-all ${
+                            item.is_completed
+                              ? "bg-[#2D2A26] border-[#2D2A26] text-white"
+                              : "border-[#C9C2B7] bg-white hover:border-[#8C827A]"
+                          }`}
+                        >
+                          {item.is_completed && (
+                            <svg
+                              className="w-3.5 h-3.5"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth="2.5"
+                                d="M5 13l4 4L19 7"
+                              />
+                            </svg>
+                          )}
+                        </div>
                         <div>
-                          <span
-                            className={`text-lg block leading-snug ${
+                          <p
+                            className={`text-base leading-snug font-medium transition-all ${
                               item.is_completed
-                                ? "line-through text-slate-400"
-                                : "text-slate-800 font-medium"
+                                ? "line-through text-[#A39B91]"
+                                : "text-[#23201D]"
                             }`}
                           >
                             {item.title}
-                          </span>
+                          </p>
                           {item.memo && (
-                            <p className="text-sm text-slate-500 mt-1">{item.memo}</p>
-                          )}
-                        </div>
-                      </div>
-
-                      <button
-                        onClick={() => deleteSchedule(item.id, item.title)}
-                        className="text-xs text-slate-400 hover:text-red-600 px-2 py-1 rounded hover:bg-red-50"
-                      >
-                        삭제
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            {/* 시간 있는 일정 */}
-            <section className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-              <h2 className="text-base font-bold text-slate-700 mb-3 flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
-                시간별 일정
-              </h2>
-
-              {todayTimed.length === 0 ? (
-                <p className="text-slate-400 text-sm py-4 text-center">
-                  예정된 시간 일정이 없습니다.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {todayTimed.map((item) => (
-                    <div
-                      key={item.id}
-                      className={`flex items-start justify-between gap-3 p-3.5 rounded-xl border transition-all ${
-                        item.is_completed
-                          ? "bg-slate-50 border-slate-200 opacity-60"
-                          : "bg-white border-slate-200 hover:border-slate-300"
-                      }`}
-                    >
-                      <div
-                        onClick={() => toggleComplete(item.id, item.is_completed)}
-                        className="flex items-start gap-3 flex-1 cursor-pointer"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={item.is_completed}
-                          onChange={() => {}}
-                          className="w-5 h-5 mt-0.5 rounded text-blue-600 cursor-pointer"
-                        />
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="px-2 py-0.5 text-xs font-bold bg-blue-100 text-blue-700 rounded-md">
-                              {item.start_time}
-                            </span>
-                            <span
-                              className={`text-lg leading-snug ${
-                                item.is_completed
-                                  ? "line-through text-slate-400"
-                                  : "text-slate-800 font-medium"
-                              }`}
-                            >
-                              {item.title}
-                            </span>
-                          </div>
-                          {item.memo && (
-                            <p className="text-sm text-slate-500 mt-1 pl-1">
+                            <p className="text-xs text-[#8C827A] mt-1 leading-relaxed">
                               {item.memo}
                             </p>
                           )}
@@ -383,7 +314,66 @@ export default function HomePage() {
 
                       <button
                         onClick={() => deleteSchedule(item.id, item.title)}
-                        className="text-xs text-slate-400 hover:text-red-600 px-2 py-1 rounded hover:bg-red-50"
+                        className="opacity-0 group-hover:opacity-100 text-xs text-[#B5ADA3] hover:text-[#C84B31] px-2 py-1 transition-all"
+                      >
+                        삭제
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* 시간별 일정 */}
+            <section className="bg-white rounded-2xl border border-[#EBE5DC] p-5 shadow-[0_2px_12px_-4px_rgba(45,42,38,0.04)]">
+              <div className="flex items-center justify-between mb-4 pb-2 border-b border-[#F2EEE9]">
+                <h2 className="text-sm font-bold tracking-wide text-[#59524C] uppercase">
+                  시간별 일정
+                </h2>
+                <span className="text-xs font-medium text-[#A39B91]">
+                  {todayTimed.length}개
+                </span>
+              </div>
+
+              {todayTimed.length === 0 ? (
+                <p className="text-xs text-[#A39B91] py-4 text-center">
+                  예정된 시간 일정이 없습니다.
+                </p>
+              ) : (
+                <div className="divide-y divide-[#F5F2EC]">
+                  {todayTimed.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-start justify-between py-3.5 group transition-colors"
+                    >
+                      <div
+                        onClick={() => toggleComplete(item.id, item.is_completed)}
+                        className="flex items-start gap-3.5 flex-1 cursor-pointer"
+                      >
+                        <span className="text-xs font-bold text-[#8C6D58] bg-[#F7F2EC] px-2 py-1 rounded-md mt-0.5 tracking-wider">
+                          {item.start_time}
+                        </span>
+                        <div>
+                          <p
+                            className={`text-base leading-snug font-medium transition-all ${
+                              item.is_completed
+                                ? "line-through text-[#A39B91]"
+                                : "text-[#23201D]"
+                            }`}
+                          >
+                            {item.title}
+                          </p>
+                          {item.memo && (
+                            <p className="text-xs text-[#8C827A] mt-1 leading-relaxed">
+                              {item.memo}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={() => deleteSchedule(item.id, item.title)}
+                        className="opacity-0 group-hover:opacity-100 text-xs text-[#B5ADA3] hover:text-[#C84B31] px-2 py-1 transition-all"
                       >
                         삭제
                       </button>
@@ -395,9 +385,9 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* 5. [이번 주] 탭 내용 (월요일 시작) */}
+        {/* 5. [이번 주] 탭 (월요일 시작 플래너 뷰) */}
         {activeTab === "week" && (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {weekList.map((day) => {
               const daySchedules = filterList(
                 schedules.filter((s) => s.date === day.dateStr)
@@ -406,51 +396,62 @@ export default function HomePage() {
               return (
                 <div
                   key={day.dateStr}
-                  className={`bg-white p-4 rounded-2xl border ${
-                    day.isToday ? "border-blue-400 shadow-sm" : "border-slate-200"
+                  className={`rounded-2xl p-4.5 border transition-all ${
+                    day.isToday
+                      ? "bg-white border-[#8C6D58] shadow-[0_4px_16px_-4px_rgba(140,109,88,0.12)]"
+                      : "bg-[#F7F4EE] border-[#E8E2D8]"
                   }`}
                 >
-                  <div className="flex justify-between items-center mb-2.5 pb-2 border-b border-slate-100">
-                    <span
-                      className={`text-base font-bold ${
-                        day.isToday ? "text-blue-600" : "text-slate-800"
-                      }`}
-                    >
-                      {day.label} {day.isToday && "(오늘)"}
-                    </span>
-                    <span className="text-xs text-slate-400">
+                  <div className="flex justify-between items-baseline mb-3 pb-2 border-b border-[#EDE6DC]">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`text-sm font-bold ${
+                          day.isToday ? "text-[#8C6D58]" : "text-[#403B35]"
+                        }`}
+                      >
+                        {day.dayName}요일
+                      </span>
+                      <span className="text-xs text-[#8C827A]">{day.label}</span>
+                      {day.isToday && (
+                        <span className="text-[10px] font-bold tracking-wider uppercase bg-[#8C6D58] text-white px-1.5 py-0.5 rounded">
+                          Today
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-xs text-[#A39B91]">
                       {daySchedules.length}건
                     </span>
                   </div>
 
                   {daySchedules.length === 0 ? (
-                    <p className="text-slate-300 text-sm py-1">일정 없음</p>
+                    <p className="text-xs text-[#B5ADA3] py-1">일정 없음</p>
                   ) : (
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       {daySchedules.map((item) => (
                         <div
                           key={item.id}
                           onClick={() => toggleComplete(item.id, item.is_completed)}
-                          className="flex items-center justify-between text-sm py-1 cursor-pointer"
+                          className="flex items-center justify-between text-sm py-1 cursor-pointer group"
                         >
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="checkbox"
-                              checked={item.is_completed}
-                              onChange={() => {}}
-                              className="w-4 h-4 rounded text-blue-600 cursor-pointer"
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              className={`w-2 h-2 rounded-full ${
+                                item.is_completed
+                                  ? "bg-[#C9C2B7]"
+                                  : "bg-[#8C6D58]"
+                              }`}
                             />
                             {item.start_time && (
-                              <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded">
+                              <span className="text-xs font-semibold text-[#8C6D58]">
                                 {item.start_time}
                               </span>
                             )}
                             <span
-                              className={
+                              className={`text-sm ${
                                 item.is_completed
-                                  ? "line-through text-slate-400"
-                                  : "text-slate-800"
-                              }
+                                  ? "line-through text-[#A39B91]"
+                                  : "text-[#23201D] font-medium"
+                              }`}
                             >
                               {item.title}
                             </span>
@@ -460,7 +461,7 @@ export default function HomePage() {
                               e.stopPropagation();
                               deleteSchedule(item.id, item.title);
                             }}
-                            className="text-xs text-slate-300 hover:text-red-500"
+                            className="opacity-0 group-hover:opacity-100 text-xs text-[#B5ADA3] hover:text-[#C84B31]"
                           >
                             ×
                           </button>
@@ -474,66 +475,67 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* 6. [월간 달력] 탭 내용 */}
+        {/* 6. [월간 달력] 탭 */}
         {activeTab === "month" && (
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-5">
+          <div className="bg-white rounded-2xl border border-[#EBE5DC] p-6 space-y-6">
             <div>
-              <h3 className="text-base font-bold text-slate-800 mb-3">
-                날짜를 선택해 일정을 확인하세요
-              </h3>
+              <label className="text-xs font-bold tracking-wider text-[#8C827A] uppercase block mb-2">
+                날짜 선택
+              </label>
               <input
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="w-full text-base px-4 py-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white"
+                className="w-full text-base px-4 py-3 rounded-xl border border-[#DDD6CC] bg-[#FBF9F5] focus:outline-none focus:border-[#2D2A26] font-medium"
               />
             </div>
 
-            <div className="pt-2 border-t border-slate-100">
-              <h4 className="text-sm font-bold text-slate-700 mb-2">
-                {selectedDate} 의 일정
-              </h4>
+            <div className="pt-4 border-t border-[#F2EEE9]">
+              <h3 className="text-sm font-bold text-[#403B35] mb-3">
+                {selectedDate} 일정 목록
+              </h3>
               {filterList(schedules.filter((s) => s.date === selectedDate)).length ===
               0 ? (
-                <p className="text-slate-400 text-sm py-4 text-center">
-                  해당 날짜에 등록된 일정이 없습니다.
+                <p className="text-xs text-[#A39B91] py-6 text-center">
+                  등록된 일정이 없습니다.
                 </p>
               ) : (
-                <div className="space-y-2">
+                <div className="divide-y divide-[#F5F2EC]">
                   {filterList(schedules.filter((s) => s.date === selectedDate)).map(
                     (item) => (
                       <div
                         key={item.id}
-                        className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50"
+                        className="flex items-center justify-between py-3"
                       >
                         <div
                           onClick={() => toggleComplete(item.id, item.is_completed)}
-                          className="flex items-center gap-2.5 flex-1 cursor-pointer"
+                          className="flex items-center gap-3 cursor-pointer"
                         >
-                          <input
-                            type="checkbox"
-                            checked={item.is_completed}
-                            onChange={() => {}}
-                            className="w-4 h-4 rounded text-blue-600"
+                          <span
+                            className={`w-2 h-2 rounded-full ${
+                              item.is_completed
+                                ? "bg-[#C9C2B7]"
+                                : "bg-[#8C6D58]"
+                            }`}
                           />
                           {item.start_time && (
-                            <span className="text-xs font-semibold text-blue-600 bg-blue-100 px-1.5 py-0.5 rounded">
+                            <span className="text-xs font-bold text-[#8C6D58]">
                               {item.start_time}
                             </span>
                           )}
                           <span
-                            className={
+                            className={`text-sm ${
                               item.is_completed
-                                ? "line-through text-slate-400"
-                                : "text-slate-800 font-medium"
-                            }
+                                ? "line-through text-[#A39B91]"
+                                : "text-[#23201D] font-medium"
+                            }`}
                           >
                             {item.title}
                           </span>
                         </div>
                         <button
                           onClick={() => deleteSchedule(item.id, item.title)}
-                          className="text-xs text-slate-400 hover:text-red-500"
+                          className="text-xs text-[#B5ADA3] hover:text-[#C84B31]"
                         >
                           삭제
                         </button>
@@ -547,12 +549,12 @@ export default function HomePage() {
         )}
       </div>
 
-      {/* 7. 우측 하단 [+ 일정 추가] 플로팅 버튼 */}
+      {/* 7. 우측 하단 플래너 전용 플로팅 추가 버튼 */}
       <Link
         href="/new"
-        className="fixed bottom-6 right-6 sm:right-1/2 sm:translate-x-[260px] bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg px-5 py-4 rounded-full shadow-lg flex items-center gap-2 transition-transform hover:scale-105 active:scale-95"
+        className="fixed bottom-7 right-6 sm:right-1/2 sm:translate-x-[260px] bg-[#2D2A26] hover:bg-[#1E1C1A] text-[#FAF8F5] font-semibold text-base px-6 py-3.5 rounded-full shadow-[0_8px_20px_rgba(45,42,38,0.2)] flex items-center gap-2.5 transition-transform hover:scale-105 active:scale-95"
       >
-        <span className="text-2xl leading-none">+</span>
+        <span className="text-xl leading-none font-light">+</span>
         <span>일정 추가</span>
       </Link>
     </main>

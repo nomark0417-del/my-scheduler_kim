@@ -15,13 +15,10 @@ export default function NewSchedulePage() {
   const [memo, setMemo] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // 날짜 초기화 및 로그인 상태 확인
   useEffect(() => {
-    // 1. 브라우저에서 안전하게 오늘 날짜(YYYY-MM-DD) 설정
     const today = new Date().toISOString().split("T")[0];
     setDate(today);
 
-    // 2. 로그인 확인
     async function checkAuth() {
       const {
         data: { user },
@@ -60,7 +57,6 @@ export default function NewSchedulePage() {
         return;
       }
 
-      // Supabase schedules 테이블에 실제 데이터 저장
       const { error } = await supabase.from("schedules").insert({
         user_id: user.id,
         title: title.trim(),
@@ -73,7 +69,6 @@ export default function NewSchedulePage() {
       if (error) {
         alert("일정 등록 실패: " + error.message);
       } else {
-        alert("새 일정이 저장되었습니다!");
         router.push("/");
       }
     } catch (err) {
@@ -84,13 +79,20 @@ export default function NewSchedulePage() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900 py-6 px-4">
-      <div className="max-w-lg mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
-        <div className="flex items-center justify-between pb-5 border-b border-slate-100">
-          <h1 className="text-2xl font-bold text-slate-800">새 일정 추가</h1>
+    <main className="min-h-screen bg-[#FBF9F5] text-[#2D2A26] py-8 px-4 font-sans">
+      <div className="max-w-lg mx-auto bg-white rounded-3xl border border-[#EBE5DC] p-7 md:p-9 shadow-[0_4px_24px_-8px_rgba(45,42,38,0.06)]">
+        <div className="flex items-center justify-between pb-5 border-b border-[#F2EEE9]">
+          <div>
+            <span className="text-[10px] font-bold tracking-[0.2em] text-[#8C827A] uppercase block mb-1">
+              New Entry
+            </span>
+            <h1 className="text-2xl font-bold tracking-tight text-[#23201D]">
+              새 일정 기록
+            </h1>
+          </div>
           <Link
             href="/"
-            className="text-sm font-medium text-slate-500 hover:text-slate-800 px-3 py-1.5 rounded-lg hover:bg-slate-100 transition-colors"
+            className="text-xs font-medium text-[#736B63] hover:text-[#23201D] border border-[#DDD6CC] px-3 py-1.5 rounded-lg transition-colors"
           >
             닫기
           </Link>
@@ -98,39 +100,39 @@ export default function NewSchedulePage() {
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-6">
           <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-2">
-              어떤 일인가요? <span className="text-blue-600">*</span>
+            <label className="block text-xs font-bold tracking-wider text-[#736B63] uppercase mb-2">
+              일정 내용 <span className="text-[#8C6D58]">*</span>
             </label>
             <input
               type="text"
               required
-              placeholder="예: 주간 기획 회의, 마트 장보기"
+              placeholder="예: 마케팅 전략 기획 회의"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full text-lg px-4 py-3.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent placeholder:text-slate-400"
+              className="w-full text-lg px-4 py-3.5 rounded-xl border border-[#DDD6CC] bg-[#FBF9F5] focus:bg-white focus:outline-none focus:border-[#2D2A26] placeholder:text-[#A8A196]"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-2">
-              날짜 <span className="text-blue-600">*</span>
+            <label className="block text-xs font-bold tracking-wider text-[#736B63] uppercase mb-2">
+              날짜 <span className="text-[#8C6D58]">*</span>
             </label>
             <input
               type="date"
               required
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full text-base px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 bg-white"
+              className="w-full text-base px-4 py-3 rounded-xl border border-[#DDD6CC] bg-[#FBF9F5] focus:bg-white focus:outline-none focus:border-[#2D2A26]"
             />
           </div>
 
-          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <div className="bg-[#F7F4EE] p-4.5 rounded-2xl border border-[#EBE5DC]">
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-base font-semibold text-slate-800 block">
+                <span className="text-sm font-bold text-[#403B35] block">
                   시작 시간 지정
                 </span>
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-[#8C827A]">
                   체크 해제 시 시간 없는 '오늘의 할 일'로 등록됩니다.
                 </span>
               </div>
@@ -139,48 +141,48 @@ export default function NewSchedulePage() {
                 id="hasTime"
                 checked={hasTime}
                 onChange={(e) => setHasTime(e.target.checked)}
-                className="w-5 h-5 rounded text-blue-600 cursor-pointer"
+                className="w-4 h-4 rounded accent-[#2D2A26] cursor-pointer"
               />
             </div>
 
             {hasTime && (
-              <div className="mt-3 pt-3 border-t border-slate-200">
+              <div className="mt-3 pt-3 border-t border-[#E8E2D8]">
                 <input
                   type="time"
                   value={startTime}
                   onChange={(e) => setStartTime(e.target.value)}
-                  className="w-full text-base px-4 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 bg-white"
+                  className="w-full text-base px-4 py-2.5 rounded-xl border border-[#DDD6CC] bg-white focus:outline-none focus:border-[#2D2A26]"
                 />
               </div>
             )}
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-2">
-              메모 <span className="text-xs font-normal text-slate-400">(선택)</span>
+            <label className="block text-xs font-bold tracking-wider text-[#736B63] uppercase mb-2">
+              메모 <span className="text-[10px] font-normal text-[#A39B91]">(선택)</span>
             </label>
             <textarea
               rows={3}
-              placeholder="필요한 메모나 세부 내용을 적어두세요."
+              placeholder="참고사항이나 준비물을 자유롭게 적어두세요."
               value={memo}
               onChange={(e) => setMemo(e.target.value)}
-              className="w-full text-base px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent placeholder:text-slate-400 resize-none"
+              className="w-full text-base px-4 py-3 rounded-xl border border-[#DDD6CC] bg-[#FBF9F5] focus:bg-white focus:outline-none focus:border-[#2D2A26] placeholder:text-[#A8A196] resize-none"
             />
           </div>
 
           <div className="pt-2 flex gap-3">
             <Link
               href="/"
-              className="w-1/3 py-3.5 text-center text-slate-700 bg-slate-100 hover:bg-slate-200 font-semibold rounded-xl transition-colors"
+              className="w-1/3 py-3.5 text-center text-sm font-semibold text-[#736B63] bg-[#EFEBE4] hover:bg-[#E5E0D8] rounded-xl transition-colors"
             >
               취소
             </Link>
             <button
               type="submit"
               disabled={loading}
-              className="w-2/3 py-3.5 text-center text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 font-bold text-lg rounded-xl shadow-md transition-colors"
+              className="w-2/3 py-3.5 text-center text-white bg-[#2D2A26] hover:bg-[#1E1C1A] disabled:bg-[#8C827A] font-bold text-base rounded-xl shadow-md transition-all hover:shadow-lg"
             >
-              {loading ? "저장 중..." : "저장하기"}
+              {loading ? "기록 중..." : "일정 저장"}
             </button>
           </div>
         </form>
