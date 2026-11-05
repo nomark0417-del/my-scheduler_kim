@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import {
+  DEFAULT_CATEGORIES,
   getCategoryStyle,
   getKoreanHolidayName,
+  loadStoredCategories,
   CategoryItem,
 } from "@/lib/constants";
 
@@ -33,7 +35,7 @@ export default function HomePage() {
 
   const [user, setUser] = useState<{ email?: string } | null>(null);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
-  const [customCategories, setCustomCategories] = useState<CategoryItem[]>([]);
+  const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
   const [loading, setLoading] = useState(true);
 
   const [viewMode, setViewMode] = useState<"day" | "week">("week");
@@ -83,15 +85,7 @@ export default function HomePage() {
     setCalYear(now.getFullYear());
     setCalMonth(now.getMonth() + 1);
 
-    const saved = localStorage.getItem("custom_categories");
-    if (saved) {
-      try {
-        setCustomCategories(JSON.parse(saved));
-      } catch (e) {
-        console.error(e);
-      }
-    }
-
+    setCategories(loadStoredCategories());
     fetchSchedules();
   }, []);
 
@@ -139,7 +133,6 @@ export default function HomePage() {
   const filterList = (list: Schedule[]) =>
     list.filter((item) => (hideCompleted ? !item.is_completed : true));
 
-  // 월간 달력 이동
   const handlePrevMonth = () => {
     if (calMonth === 1) {
       setCalYear((y) => y - 1);
@@ -158,7 +151,6 @@ export default function HomePage() {
     }
   };
 
-  // 월간 달력 셀 생성 (월요일=0 ... 토요일=5, 일요일=6)
   const generateCalendarCells = () => {
     const firstDay = new Date(calYear, calMonth - 1, 1);
     const lastDate = new Date(calYear, calMonth, 0).getDate();
@@ -191,7 +183,6 @@ export default function HomePage() {
 
   const calendarCells = generateCalendarCells();
 
-  // 주간 날짜 계산 (월요일=0 ~ 일요일=6)
   const getWeekDates = () => {
     if (!todayString) return [];
     const [y, m, d] = todayString.split("-").map(Number);
@@ -214,7 +205,7 @@ export default function HomePage() {
         dateStr,
         label: `${mm}.${dd}`,
         dayName: weekDays[i],
-        dayIdx: i, // 5: 토요일, 6: 일요일
+        dayIdx: i,
         holidayName: getKoreanHolidayName(dateStr),
         isToday: dateStr === todayString,
       });
@@ -233,9 +224,8 @@ export default function HomePage() {
   const selectedTimed = selectedDateSchedules.filter((item) => item.start_time);
   const selectedHoliday = getKoreanHolidayName(selectedDate);
 
-  // 카테고리 뱃지 렌더링 헬퍼
   const renderCategoryBadge = (categoryName?: string | null) => {
-    const cat = getCategoryStyle(categoryName || "업무", customCategories);
+    const cat = getCategoryStyle(categoryName || "업무", categories);
     return (
       <span
         className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md ${cat.bg} ${cat.text}`}
@@ -319,506 +309,4 @@ export default function HomePage() {
               </button>
               <button
                 onClick={handleNextMonth}
-                className="px-2.5 py-1 text-sm font-bold text-[#736B63] hover:text-[#23201D] hover:bg-[#F5F2EC] rounded-lg"
-              >
-                ›
-              </button>
-            </div>
-          </div>
-
-          {/* 요일 헤더: 토요일 파란색, 일요일 빨간색 */}
-          <div className="grid grid-cols-7 text-center text-xs font-bold mb-2">
-            <div className="text-[#736B63]">월</div>
-            <div className="text-[#736B63]">화</div>
-            <div className="text-[#736B63]">수</div>
-            <div className="text-[#736B63]">목</div>
-            <div className="text-[#736B63]">금</div>
-            <div className="text-blue-600">토</div>
-            <div className="text-red-600">일</div>
-          </div>
-
-          {/* 달력 날짜 그리드 */}
-          <div className="grid grid-cols-7 gap-1">
-            {calendarCells.map((cell, idx) => {
-              if (!cell.dateStr) {
-                return <div key={`empty-${idx}`} className="h-14" />;
-              }
-
-              const dayItems = schedules.filter((s) => s.date === cell.dateStr);
-              const isToday = cell.dateStr === todayString;
-              const isSelected = cell.dateStr === selectedDate;
-              const isSundayOrHoliday =
-                cell.colIdx === 6 || Boolean(cell.holidayName);
-              const isSaturday = cell.colIdx === 5 && !isSundayOrHoliday;
-
-              // 날짜 글자 색상 결정 (선택일 > 일요일/공휴일 빨강 > 토요일 파랑 > 평일)
-              let dateTextColor = "text-[#2D2A26]";
-              if (isSelected) {
-                dateTextColor = "text-white";
-              } else if (isSundayOrHoliday) {
-                dateTextColor = "text-red-600 font-bold";
-              } else if (isSaturday) {
-                dateTextColor = "text-blue-600 font-bold";
-              }
-
-              return (
-                <button
-                  key={cell.dateStr}
-                  onClick={() => {
-                    if (selectedDate === cell.dateStr) {
-                      goToAddWithDate(cell.dateStr);
-                    } else {
-                      setSelectedDate(cell.dateStr);
-                      setViewMode("day");
-                    }
-                  }}
-                  className={`h-14 rounded-xl flex flex-col items-center justify-start pt-1.5 relative transition-all ${
-                    isSelected
-                      ? "bg-[#2D2A26] text-white font-bold shadow-sm"
-                      : isToday
-                      ? "bg-[#EFEBE4] border border-[#8C6D58]/50 font-bold"
-                      : "hover:bg-[#F7F4EE]"
-                  }`}
-                >
-                  <span className={`text-sm leading-none ${dateTextColor}`}>
-                    {cell.dayNum}
-                  </span>
-
-                  {/* 공휴일 이름 축약 표시 */}
-                  {cell.holidayName && (
-                    <span
-                      className={`text-[9px] leading-tight mt-0.5 truncate max-w-full px-0.5 ${
-                        isSelected ? "text-red-200" : "text-red-500 font-medium"
-                      }`}
-                    >
-                      {cell.holidayName.slice(0, 3)}
-                    </span>
-                  )}
-
-                  {/* 일정 있는 날 카테고리 색상 점(Dot) 표시 */}
-                  {dayItems.length > 0 && (
-                    <div className="flex items-center gap-0.5 mt-auto mb-1.5">
-                      {dayItems.slice(0, 3).map((ev) => {
-                        const catStyle = getCategoryStyle(
-                          ev.category,
-                          customCategories
-                        );
-                        return (
-                          <span
-                            key={ev.id}
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              isSelected ? "bg-white" : catStyle.dot
-                            }`}
-                          />
-                        );
-                      })}
-                      {dayItems.length > 3 && (
-                        <span
-                          className={`text-[8px] leading-none font-bold ${
-                            isSelected ? "text-white" : "text-[#8C6D58]"
-                          }`}
-                        >
-                          +
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="mt-4 pt-3 border-t border-[#F2EEE9] flex items-center justify-between">
-            <div className="text-xs text-[#8C827A]">
-              선택일: <strong className="text-[#23201D]">{selectedDate}</strong>
-              {selectedHoliday && (
-                <span className="ml-1.5 text-red-600 font-bold">
-                  ({selectedHoliday})
-                </span>
-              )}
-            </div>
-            <button
-              onClick={() => goToAddWithDate(selectedDate)}
-              className="text-xs font-bold text-white bg-[#8C6D58] hover:bg-[#735846] px-3 py-1.5 rounded-lg transition-colors"
-            >
-              + {selectedDate.slice(5)} 일정 등록
-            </button>
-          </div>
-        </section>
-
-        {/* ==================== [우측: 주간 뷰 / 선택 날짜 상세 뷰] ==================== */}
-        <section className="lg:col-span-7 space-y-4">
-          <div className="flex bg-[#EFEBE4] p-1 rounded-xl">
-            <button
-              onClick={() => setViewMode("week")}
-              className={`flex-1 py-2.5 text-sm font-medium rounded-lg transition-all ${
-                viewMode === "week"
-                  ? "bg-white text-[#23201D] shadow-sm font-bold"
-                  : "text-[#736B63] hover:text-[#23201D]"
-              }`}
-            >
-              주간 일정표 (월~일)
-            </button>
-            <button
-              onClick={() => setViewMode("day")}
-              className={`flex-1 py-2.5 text-sm font-medium rounded-lg transition-all ${
-                viewMode === "day"
-                  ? "bg-white text-[#23201D] shadow-sm font-bold"
-                  : "text-[#736B63] hover:text-[#23201D]"
-              }`}
-            >
-              선택 날짜 상세 ({selectedDate ? selectedDate.slice(5) : "오늘"})
-            </button>
-          </div>
-
-          {/* ---------------- A. 주간 플래너 뷰 ---------------- */}
-          {viewMode === "week" && (
-            <div className="space-y-4">
-              <div className="bg-white rounded-2xl border border-[#EBE5DC] px-4 py-3 flex items-center justify-between shadow-[0_2px_10px_-4px_rgba(45,42,38,0.04)]">
-                <button
-                  onClick={() => setWeekOffset((w) => w - 1)}
-                  className="text-xs sm:text-sm font-semibold text-[#59524C] hover:text-[#23201D] bg-[#F7F4EE] hover:bg-[#EFEBE4] px-3 py-1.5 rounded-lg transition-colors"
-                >
-                  ‹ 이전 주
-                </button>
-
-                <div className="text-center">
-                  <span className="text-xs font-bold text-[#8C6D58] block">
-                    {weekOffset === 0
-                      ? "이번 주"
-                      : weekOffset > 0
-                      ? `${weekOffset}주 후`
-                      : `${Math.abs(weekOffset)}주 전`}
-                  </span>
-                  <span className="text-sm font-bold text-[#23201D]">
-                    {weekRangeLabel}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  {weekOffset !== 0 && (
-                    <button
-                      onClick={() => setWeekOffset(0)}
-                      className="text-xs font-semibold text-[#8C6D58] border border-[#8C6D58]/30 px-2.5 py-1.5 rounded-lg hover:bg-[#F7F2EC]"
-                    >
-                      이번 주
-                    </button>
-                  )}
-                  <button
-                    onClick={() => setWeekOffset((w) => w + 1)}
-                    className="text-xs sm:text-sm font-semibold text-[#59524C] hover:text-[#23201D] bg-[#F7F4EE] hover:bg-[#EFEBE4] px-3 py-1.5 rounded-lg transition-colors"
-                  >
-                    다음 주 ›
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                {weekList.map((day) => {
-                  const daySchedules = filterList(
-                    schedules.filter((s) => s.date === day.dateStr)
-                  );
-                  const isSundayOrHoliday =
-                    day.dayIdx === 6 || Boolean(day.holidayName);
-                  const isSaturday = day.dayIdx === 5 && !isSundayOrHoliday;
-
-                  // 요일 텍스트 색상
-                  let dayTitleColor = "text-[#23201D]";
-                  if (isSundayOrHoliday) {
-                    dayTitleColor = "text-red-600";
-                  } else if (isSaturday) {
-                    dayTitleColor = "text-blue-600";
-                  }
-
-                  return (
-                    <div
-                      key={day.dateStr}
-                      className={`rounded-2xl p-4 border transition-all ${
-                        day.isToday
-                          ? "bg-white border-[#8C6D58] shadow-[0_4px_16px_-4px_rgba(140,109,88,0.12)]"
-                          : "bg-white border-[#EBE5DC]"
-                      }`}
-                    >
-                      <div className="flex justify-between items-center mb-2.5 pb-2 border-b border-[#F2EEE9]">
-                        <button
-                          onClick={() => goToAddWithDate(day.dateStr)}
-                          className="flex items-center gap-2 text-left group"
-                        >
-                          <span
-                            className={`text-base font-bold group-hover:underline ${dayTitleColor}`}
-                          >
-                            {day.dayName}요일
-                          </span>
-                          <span
-                            className={`text-xs font-medium ${
-                              isSundayOrHoliday
-                                ? "text-red-500"
-                                : isSaturday
-                                ? "text-blue-500"
-                                : "text-[#8C827A]"
-                            }`}
-                          >
-                            {day.label}
-                          </span>
-                          {day.holidayName && (
-                            <span className="text-xs font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-md">
-                              {day.holidayName}
-                            </span>
-                          )}
-                          {day.isToday && (
-                            <span className="text-[10px] font-bold uppercase bg-[#8C6D58] text-white px-1.5 py-0.5 rounded">
-                              Today
-                            </span>
-                          )}
-                        </button>
-
-                        <button
-                          onClick={() => goToAddWithDate(day.dateStr)}
-                          className="text-xs font-semibold text-[#8C6D58] hover:text-[#23201D] bg-[#F7F4EE] hover:bg-[#EBE5DC] px-2.5 py-1 rounded-lg transition-colors"
-                        >
-                          + 일정 추가
-                        </button>
-                      </div>
-
-                      {daySchedules.length === 0 ? (
-                        <div
-                          onClick={() => goToAddWithDate(day.dateStr)}
-                          className="text-xs text-[#B5ADA3] py-2 cursor-pointer hover:text-[#736B63]"
-                        >
-                          등록된 일정이 없습니다. (터치하여 바로 추가)
-                        </div>
-                      ) : (
-                        <div className="divide-y divide-[#F7F4EE]">
-                          {daySchedules.map((item) => (
-                            <div
-                              key={item.id}
-                              className="flex items-center justify-between py-2.5 group"
-                            >
-                              <div
-                                onClick={() =>
-                                  toggleComplete(item.id, item.is_completed)
-                                }
-                                className="flex items-center flex-wrap gap-2 flex-1 cursor-pointer"
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={item.is_completed}
-                                  onChange={() => {}}
-                                  className="w-4 h-4 rounded accent-[#2D2A26] cursor-pointer"
-                                />
-                                {/* 시간 또는 할일 표시 */}
-                                {item.start_time ? (
-                                  <span className="text-xs font-bold text-[#8C6D58] bg-[#F7F2EC] px-2 py-0.5 rounded">
-                                    {item.start_time}
-                                  </span>
-                                ) : (
-                                  <span className="text-[11px] font-medium text-[#736B63] bg-[#F2EEE9] px-1.5 py-0.5 rounded">
-                                    할일
-                                  </span>
-                                )}
-                                {/* 카테고리 색상 뱃지 (시간/할일 바로 옆) */}
-                                {renderCategoryBadge(item.category)}
-
-                                <span
-                                  className={`text-base ${
-                                    item.is_completed
-                                      ? "line-through text-[#A39B91]"
-                                      : "text-[#23201D] font-medium"
-                                  }`}
-                                >
-                                  {item.title}
-                                </span>
-                                {item.memo && (
-                                  <span className="text-xs text-[#A39B91] truncate max-w-[160px]">
-                                    · {item.memo}
-                                  </span>
-                                )}
-                              </div>
-
-                              <button
-                                onClick={() =>
-                                  deleteSchedule(item.id, item.title)
-                                }
-                                className="text-xs text-[#C9C2B7] hover:text-[#C84B31] px-2 py-0.5"
-                              >
-                                삭제
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* ---------------- B. 선택 날짜 상세 뷰 ---------------- */}
-          {viewMode === "day" && (
-            <div className="space-y-5">
-              <div className="bg-white rounded-2xl border border-[#EBE5DC] p-5 flex items-center justify-between">
-                <div>
-                  <span className="text-xs font-semibold text-[#8C827A] block">
-                    선택된 날짜
-                  </span>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <h3 className="text-xl font-bold text-[#23201D]">
-                      {selectedDate} {selectedDate === todayString && "(오늘)"}
-                    </h3>
-                    {selectedHoliday && (
-                      <span className="text-xs font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-md">
-                        {selectedHoliday}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <button
-                  onClick={() => goToAddWithDate(selectedDate)}
-                  className="bg-[#2D2A26] hover:bg-[#1E1C1A] text-white text-sm font-bold px-4 py-2.5 rounded-xl transition-colors"
-                >
-                  + 이 날짜에 추가
-                </button>
-              </div>
-
-              {/* 할 일 체크리스트 */}
-              <div className="bg-white rounded-2xl border border-[#EBE5DC] p-5">
-                <h4 className="text-sm font-bold text-[#59524C] mb-3 pb-2 border-b border-[#F2EEE9]">
-                  할 일 체크리스트 ({selectedTodos.length})
-                </h4>
-                {selectedTodos.length === 0 ? (
-                  <p className="text-xs text-[#A39B91] py-4 text-center">
-                    등록된 할 일이 없습니다.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-[#F5F2EC]">
-                    {selectedTodos.map((item) => (
-                      <div
-                        key={item.id}
-                        className="flex items-start justify-between py-3"
-                      >
-                        <div
-                          onClick={() =>
-                            toggleComplete(item.id, item.is_completed)
-                          }
-                          className="flex items-start gap-3 flex-1 cursor-pointer"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={item.is_completed}
-                            onChange={() => {}}
-                            className="w-5 h-5 mt-0.5 rounded accent-[#2D2A26] cursor-pointer"
-                          />
-                          <div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-[11px] font-medium text-[#736B63] bg-[#F2EEE9] px-1.5 py-0.5 rounded">
-                                할일
-                              </span>
-                              {renderCategoryBadge(item.category)}
-                              <span
-                                className={`text-base font-medium ${
-                                  item.is_completed
-                                    ? "line-through text-[#A39B91]"
-                                    : "text-[#23201D]"
-                                }`}
-                              >
-                                {item.title}
-                              </span>
-                            </div>
-                            {item.memo && (
-                              <p className="text-xs text-[#8C827A] mt-1">
-                                {item.memo}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                        <button
-                          onClick={() => deleteSchedule(item.id, item.title)}
-                          className="text-xs text-[#B5ADA3] hover:text-[#C84B31] px-2 py-1"
-                        >
-                          삭제
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* 시간별 일정 */}
-              <div className="bg-white rounded-2xl border border-[#EBE5DC] p-5">
-                <h4 className="text-sm font-bold text-[#59524C] mb-3 pb-2 border-b border-[#F2EEE9]">
-                  시간별 일정 ({selectedTimed.length})
-                </h4>
-                {selectedTimed.length === 0 ? (
-                  <p className="text-xs text-[#A39B91] py-4 text-center">
-                    예정된 시간 일정이 없습니다.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-[#F5F2EC]">
-                    {selectedTimed.map((item) => (
-                      <div
-                        key={item.id}
-                        className="flex items-start justify-between py-3"
-                      >
-                        <div
-                          onClick={() =>
-                            toggleComplete(item.id, item.is_completed)
-                          }
-                          className="flex items-start gap-3 flex-1 cursor-pointer"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={item.is_completed}
-                            onChange={() => {}}
-                            className="w-5 h-5 mt-0.5 rounded accent-[#2D2A26] cursor-pointer"
-                          />
-                          <div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-xs font-bold text-[#8C6D58] bg-[#F7F2EC] px-2 py-0.5 rounded">
-                                {item.start_time}
-                              </span>
-                              {renderCategoryBadge(item.category)}
-                              <span
-                                className={`text-base font-medium ${
-                                  item.is_completed
-                                    ? "line-through text-[#A39B91]"
-                                    : "text-[#23201D]"
-                                }`}
-                              >
-                                {item.title}
-                              </span>
-                            </div>
-                            {item.memo && (
-                              <p className="text-xs text-[#8C827A] mt-1">
-                                {item.memo}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                        <button
-                          onClick={() => deleteSchedule(item.id, item.title)}
-                          className="text-xs text-[#B5ADA3] hover:text-[#C84B31] px-2 py-1"
-                        >
-                          삭제
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-        </section>
-      </div>
-
-      {/* 3. 우측 하단 플로팅 추가 버튼 */}
-      <button
-        onClick={() => goToAddWithDate(selectedDate || todayString)}
-        className="fixed bottom-7 right-6 bg-[#2D2A26] hover:bg-[#1E1C1A] text-[#FAF8F5] font-semibold text-base px-6 py-3.5 rounded-full shadow-[0_8px_20px_rgba(45,42,38,0.25)] flex items-center gap-2 transition-transform hover:scale-105 active:scale-95 z-30"
-      >
-        <span className="text-xl leading-none font-light">+</span>
-        <span>일정 추가</span>
-      </button>
-    </main>
-  );
-}
+                className="px-2.5 py-1 text-sm font-bold text-[#736B63] hover:text-[#23201D] hover:bg-
