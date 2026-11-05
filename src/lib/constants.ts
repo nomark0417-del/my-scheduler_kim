@@ -27,10 +27,13 @@ export const DEFAULT_CATEGORIES: CategoryItem[] = [
 ];
 
 export const STORAGE_KEY = "my_scheduler_categories_v2";
+export const CATEGORIES_STORAGE_KEY = "my_scheduler_categories_v2";
 
 export function loadStoredCategories(): CategoryItem[] {
   if (typeof window === "undefined") return DEFAULT_CATEGORIES;
-  const saved = localStorage.getItem(STORAGE_KEY);
+  const saved =
+    localStorage.getItem(CATEGORIES_STORAGE_KEY) ||
+    localStorage.getItem(STORAGE_KEY);
   if (saved) {
     try {
       const parsed = JSON.parse(saved);
