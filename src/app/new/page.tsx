@@ -8,6 +8,7 @@ import {
   DEFAULT_CATEGORIES,
   COLOR_PALETTE,
   CATEGORIES_STORAGE_KEY,
+  STORAGE_KEY,
   loadStoredCategories,
   CategoryItem,
 } from "@/lib/constants";
@@ -15,12 +16,13 @@ import {
 export default function NewSchedulePage() {
   const router = useRouter();
 
+  const [editId, setEditId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [date, setDate] = useState("");
   const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
   const [category, setCategory] = useState("업무");
 
-  // 카테고리 추가 및 수정 입력 상태 (항상 바로 조작 가능)
+  // 카테고리 추가 및 수정 상태
   const [editingOriginalName, setEditingOriginalName] = useState<string | null>(null);
   const [catInputName, setCatInputName] = useState("");
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
@@ -29,25 +31,61 @@ export default function NewSchedulePage() {
   const [startTime, setStartTime] = useState("09:00");
   const [memo, setMemo] = useState("");
   const [loading, setLoading] = useState(false);
+  const [fetchingData, setFetchingData] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const paramDate = params.get("date");
-
-    if (paramDate) {
-      setDate(paramDate);
-    } else {
-      const now = new Date();
-      const yyyy = now.getFullYear();
-      const mm = String(now.getMonth() + 1).padStart(2, "0");
-      const dd = String(now.getDate()).padStart(2, "0");
-      setDate(`${yyyy}-${mm}-${dd}`);
-    }
+    const paramEditId = params.get("editId");
 
     const loaded = loadStoredCategories();
     setCategories(loaded);
-    if (loaded.length > 0) {
-      setCategory(loaded[0].name);
+
+    // 1. 기존 일정 수정 모드인 경우
+    if (paramEditId) {
+      setEditId(paramEditId);
+      setFetchingData(true);
+
+      async function fetchExistingSchedule() {
+        const { data, error } = await supabase
+          .from("schedules")
+          .select("*")
+          .eq("id", paramEditId)
+          .single();
+
+        if (data && !error) {
+          setTitle(data.title || "");
+          setDate(data.date || "");
+          setCategory(data.category || (loaded[0]?.name ?? "업무"));
+          if (data.start_time) {
+            setHasTime(true);
+            setStartTime(data.start_time);
+          } else {
+            setHasTime(false);
+          }
+          setMemo(data.memo || "");
+        } else {
+          alert("일정 정보를 불러오지 못했습니다.");
+          router.push("/");
+        }
+        setFetchingData(false);
+      }
+
+      fetchExistingSchedule();
+    } else {
+      // 2. 새 일정 등록 모드인 경우
+      if (paramDate) {
+        setDate(paramDate);
+      } else {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, "0");
+        const dd = String(now.getDate()).padStart(2, "0");
+        setDate(`${yyyy}-${mm}-${dd}`);
+      }
+      if (loaded.length > 0) {
+        setCategory(loaded[0].name);
+      }
     }
 
     async function checkAuth() {
@@ -55,7 +93,7 @@ export default function NewSchedulePage() {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) {
-        alert("일정을 추가하려면 먼저 로그인해 주세요.");
+        alert("로그인이 필요합니다.");
         router.push("/login");
       }
     }
@@ -64,10 +102,10 @@ export default function NewSchedulePage() {
 
   const saveCategoriesToStorage = (updated: CategoryItem[]) => {
     setCategories(updated);
-    localStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(updated));
+    const storageKey = CATEGORIES_STORAGE_KEY || STORAGE_KEY;
+    localStorage.setItem(storageKey, JSON.stringify(updated));
   };
 
-  // 카테고리 [수정] 버튼 클릭 시
   const startEditCategory = (item: CategoryItem) => {
     setEditingOriginalName(item.name);
     setCatInputName(item.name);
@@ -75,7 +113,6 @@ export default function NewSchedulePage() {
     setSelectedColorIdx(foundColorIdx >= 0 ? foundColorIdx : 0);
   };
 
-  // 카테고리 추가 또는 수정 완료
   const handleSaveCategory = async () => {
     const trimmed = catInputName.trim();
     if (!trimmed) {
@@ -106,7 +143,6 @@ export default function NewSchedulePage() {
       saveCategoriesToStorage(updated);
       setCategory(trimmed);
 
-      // 기존 DB 일정들의 카테고리 이름도 일괄 변경
       if (trimmed !== editingOriginalName) {
         const {
           data: { user },
@@ -136,7 +172,6 @@ export default function NewSchedulePage() {
     }
   };
 
-  // 카테고리 [×] 삭제 버튼 클릭 시
   const handleDeleteCategory = (targetName: string) => {
     if (categories.length <= 1) {
       alert("최소 1개의 카테고리는 남아있어야 합니다.");
@@ -157,15 +192,15 @@ export default function NewSchedulePage() {
     }
   };
 
-  // 기본 카테고리로 초기화
   const handleResetCategories = () => {
-    if (!confirm("기본 카테고리(업무, 개인, 중요, 공부, 운동)로 초기화할까요?")) return;
+    if (!confirm("기본 카테고리로 초기화할까요?")) return;
     saveCategoriesToStorage(DEFAULT_CATEGORIES);
     setCategory(DEFAULT_CATEGORIES[0].name);
     setEditingOriginalName(null);
     setCatInputName("");
   };
 
+  // 등록 및 수정 완료 제출 함수
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -187,20 +222,40 @@ export default function NewSchedulePage() {
         return;
       }
 
-      const { error } = await supabase.from("schedules").insert({
-        user_id: user.id,
+      const payload = {
         title: title.trim(),
         date,
         category,
         start_time: hasTime ? startTime : null,
         memo: memo.trim() ? memo.trim() : null,
-        is_completed: false,
-      });
+      };
 
-      if (error) {
-        alert("일정 등록 실패: " + error.message);
+      if (editId) {
+        // 기존 일정 수정 (UPDATE)
+        const { error } = await supabase
+          .from("schedules")
+          .update(payload)
+          .eq("id", editId)
+          .eq("user_id", user.id);
+
+        if (error) {
+          alert("수정 실패: " + error.message);
+        } else {
+          router.push("/");
+        }
       } else {
-        router.push("/");
+        // 새 일정 등록 (INSERT)
+        const { error } = await supabase.from("schedules").insert({
+          user_id: user.id,
+          ...payload,
+          is_completed: false,
+        });
+
+        if (error) {
+          alert("등록 실패: " + error.message);
+        } else {
+          router.push("/");
+        }
       }
     } catch (err) {
       alert("오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
@@ -209,16 +264,24 @@ export default function NewSchedulePage() {
     }
   };
 
+  if (fetchingData) {
+    return (
+      <main className="min-h-screen bg-[#FBF9F5] text-[#2D2A26] flex items-center justify-center font-sans">
+        <p className="text-sm font-medium text-[#8C827A]">일정 정보를 불러오는 중...</p>
+      </main>
+    );
+  }
+
   return (
     <main className="min-h-screen bg-[#FBF9F5] text-[#2D2A26] py-8 px-4 font-sans">
       <div className="max-w-lg mx-auto bg-white rounded-3xl border border-[#EBE5DC] p-6 md:p-8 shadow-[0_4px_24px_-8px_rgba(45,42,38,0.06)]">
         <div className="flex items-center justify-between pb-5 border-b border-[#F2EEE9]">
           <div>
             <span className="text-[10px] font-bold tracking-[0.2em] text-[#8C827A] uppercase block mb-1">
-              New Entry
+              {editId ? "Edit Schedule" : "New Entry"}
             </span>
             <h1 className="text-2xl font-bold tracking-tight text-[#23201D]">
-              새 일정 기록
+              {editId ? "일정 내용 수정" : "새 일정 기록"}
             </h1>
           </div>
           <Link
@@ -233,7 +296,7 @@ export default function NewSchedulePage() {
           {/* 1. 날짜 */}
           <div>
             <label className="block text-xs font-bold tracking-wider text-[#736B63] uppercase mb-2">
-              선택된 날짜 <span className="text-[#8C6D58]">*</span>
+              날짜 선택 <span className="text-[#8C6D58]">*</span>
             </label>
             <input
               type="date"
@@ -244,7 +307,7 @@ export default function NewSchedulePage() {
             />
           </div>
 
-          {/* 2. 카테고리 선택 + 수정/삭제 버튼 상시 노출 */}
+          {/* 2. 카테고리 선택 및 관리 */}
           <div className="bg-[#F7F4EE] p-4 rounded-2xl border border-[#EBE5DC] space-y-4">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold tracking-wider text-[#59524C] uppercase">
@@ -259,7 +322,6 @@ export default function NewSchedulePage() {
               </button>
             </div>
 
-            {/* 카테고리 칩 목록 (각 칩마다 선택 + 수정 + 삭제 버튼 바로 표시) */}
             <div className="flex flex-wrap gap-2">
               {categories.map((cat) => {
                 const isSelected = category === cat.name;
@@ -268,11 +330,10 @@ export default function NewSchedulePage() {
                     key={cat.name}
                     className={`inline-flex items-center rounded-xl border transition-all ${
                       isSelected
-                        ? `${cat.bg} ${cat.text} border-current shadow-sm ring-2 ring-[#2D2A26]/20`
+                        ? `${cat.bg}${cat.text} border-current shadow-sm ring-2 ring-[#2D2A26]/20`
                         : "bg-white text-[#59524C] border-[#DDD6CC]"
                     }`}
                   >
-                    {/* 카테고리 선택 영역 */}
                     <button
                       type="button"
                       onClick={() => setCategory(cat.name)}
@@ -282,22 +343,18 @@ export default function NewSchedulePage() {
                       {cat.name}
                     </button>
 
-                    {/* 수정 버튼 */}
                     <button
                       type="button"
                       onClick={() => startEditCategory(cat)}
-                      title={`${cat.name} 수정`}
-                      className="px-1.5 py-1.5 text-[11px] font-semibold opacity-70 hover:opacity-100 hover:underline border-l border-current/15"
+                      className="px-2 py-1.5 text-xs font-semibold text-[#8C6D58] hover:underline border-l border-[#DDD6CC]"
                     >
                       수정
                     </button>
 
-                    {/* 삭제 버튼 */}
                     <button
                       type="button"
                       onClick={() => handleDeleteCategory(cat.name)}
-                      title={`${cat.name} 삭제`}
-                      className="pr-2.5 pl-1.5 py-1.5 text-xs font-bold text-red-600 opacity-75 hover:opacity-100"
+                      className="px-2 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50 rounded-r-xl border-l border-[#DDD6CC]"
                     >
                       ×
                     </button>
@@ -306,7 +363,6 @@ export default function NewSchedulePage() {
               })}
             </div>
 
-            {/* 카테고리 추가 / 수정 입력칸 (항상 열려 있음) */}
             <div className="pt-3 border-t border-[#E5DEC9] space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-[#403B35]">
@@ -328,7 +384,6 @@ export default function NewSchedulePage() {
                 )}
               </div>
 
-              {/* 색상 팔레트 */}
               <div className="flex items-center gap-1.5 flex-wrap">
                 {COLOR_PALETTE.map((pal, idx) => (
                   <button
@@ -349,14 +404,13 @@ export default function NewSchedulePage() {
                 ))}
               </div>
 
-              {/* 이름 입력 및 저장 버튼 */}
               <div className="flex gap-2">
                 <input
                   type="text"
                   placeholder={
                     editingOriginalName
                       ? "바꿀 카테고리 이름 입력"
-                      : "새 카테고리 이름 (예: 가족, 독서)"
+                      : "새 카테고리 이름 입력"
                   }
                   value={catInputName}
                   onChange={(e) => setCatInputName(e.target.value)}
@@ -447,7 +501,7 @@ export default function NewSchedulePage() {
               disabled={loading}
               className="w-2/3 py-3.5 text-center text-white bg-[#2D2A26] hover:bg-[#1E1C1A] disabled:bg-[#8C827A] font-bold text-base rounded-xl shadow-md transition-all"
             >
-              {loading ? "기록 중..." : "일정 저장"}
+              {loading ? "저장 중..." : editId ? "수정 완료" : "일정 저장"}
             </button>
           </div>
         </form>
