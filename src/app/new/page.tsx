@@ -16,9 +16,21 @@ export default function NewSchedulePage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const today = new Date().toISOString().split("T")[0];
-    setDate(today);
+    // 1. 달력이나 요일을 눌러 넘어온 경우 주소창(?date=YYYY-MM-DD)에서 날짜 읽기
+    const params = new URLSearchParams(window.location.search);
+    const paramDate = params.get("date");
 
+    if (paramDate) {
+      setDate(paramDate);
+    } else {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const dd = String(now.getDate()).padStart(2, "0");
+      setDate(`${yyyy}-${mm}-${dd}`);
+    }
+
+    // 2. 로그인 확인
     async function checkAuth() {
       const {
         data: { user },
@@ -101,39 +113,40 @@ export default function NewSchedulePage() {
         <form onSubmit={handleSubmit} className="mt-6 space-y-6">
           <div>
             <label className="block text-xs font-bold tracking-wider text-[#736B63] uppercase mb-2">
-              일정 내용 <span className="text-[#8C6D58]">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              placeholder="예: 마케팅 전략 기획 회의"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full text-lg px-4 py-3.5 rounded-xl border border-[#DDD6CC] bg-[#FBF9F5] focus:bg-white focus:outline-none focus:border-[#2D2A26] placeholder:text-[#A8A196]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold tracking-wider text-[#736B63] uppercase mb-2">
-              날짜 <span className="text-[#8C6D58]">*</span>
+              선택된 날짜 <span className="text-[#8C6D58]">*</span>
             </label>
             <input
               type="date"
               required
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full text-base px-4 py-3 rounded-xl border border-[#DDD6CC] bg-[#FBF9F5] focus:bg-white focus:outline-none focus:border-[#2D2A26]"
+              className="w-full text-base font-bold px-4 py-3 rounded-xl border border-[#DDD6CC] bg-[#F7F4EE] focus:bg-white focus:outline-none focus:border-[#2D2A26]"
             />
           </div>
 
-          <div className="bg-[#F7F4EE] p-4.5 rounded-2xl border border-[#EBE5DC]">
+          <div>
+            <label className="block text-xs font-bold tracking-wider text-[#736B63] uppercase mb-2">
+              일정 내용 <span className="text-[#8C6D58]">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              autoFocus
+              placeholder="예: 주간 기획 회의, 장보기"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="w-full text-lg px-4 py-3.5 rounded-xl border border-[#DDD6CC] bg-[#FBF9F5] focus:bg-white focus:outline-none focus:border-[#2D2A26] placeholder:text-[#A8A196]"
+            />
+          </div>
+
+          <div className="bg-[#F7F4EE] p-4 rounded-2xl border border-[#EBE5DC]">
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-sm font-bold text-[#403B35] block">
                   시작 시간 지정
                 </span>
                 <span className="text-xs text-[#8C827A]">
-                  체크 해제 시 시간 없는 '오늘의 할 일'로 등록됩니다.
+                  체크 해제 시 시간 없는 할 일로 등록됩니다.
                 </span>
               </div>
               <input
@@ -163,7 +176,7 @@ export default function NewSchedulePage() {
             </label>
             <textarea
               rows={3}
-              placeholder="참고사항이나 준비물을 자유롭게 적어두세요."
+              placeholder="참고사항이나 준비물을 적어두세요."
               value={memo}
               onChange={(e) => setMemo(e.target.value)}
               className="w-full text-base px-4 py-3 rounded-xl border border-[#DDD6CC] bg-[#FBF9F5] focus:bg-white focus:outline-none focus:border-[#2D2A26] placeholder:text-[#A8A196] resize-none"
@@ -180,7 +193,7 @@ export default function NewSchedulePage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-2/3 py-3.5 text-center text-white bg-[#2D2A26] hover:bg-[#1E1C1A] disabled:bg-[#8C827A] font-bold text-base rounded-xl shadow-md transition-all hover:shadow-lg"
+              className="w-2/3 py-3.5 text-center text-white bg-[#2D2A26] hover:bg-[#1E1C1A] disabled:bg-[#8C827A] font-bold text-base rounded-xl shadow-md transition-all"
             >
               {loading ? "기록 중..." : "일정 저장"}
             </button>
