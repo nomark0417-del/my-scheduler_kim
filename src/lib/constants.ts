@@ -5,7 +5,6 @@ export interface CategoryItem {
   dot: string;
 }
 
-// 선택 가능한 10가지 카테고리 색상 팔레트
 export const COLOR_PALETTE = [
   { label: "블루", bg: "bg-blue-100", text: "text-blue-800", dot: "bg-blue-600" },
   { label: "그린", bg: "bg-emerald-100", text: "text-emerald-800", dot: "bg-emerald-600" },
@@ -19,7 +18,6 @@ export const COLOR_PALETTE = [
   { label: "브라운", bg: "bg-stone-200", text: "text-stone-800", dot: "bg-stone-600" },
 ];
 
-// 초기 기본 카테고리 (최초 1회 세팅되며 이후 자유롭게 수정/삭제 가능)
 export const DEFAULT_CATEGORIES: CategoryItem[] = [
   { name: "업무", bg: "bg-blue-100", text: "text-blue-800", dot: "bg-blue-600" },
   { name: "개인", bg: "bg-emerald-100", text: "text-emerald-800", dot: "bg-emerald-600" },
@@ -28,18 +26,15 @@ export const DEFAULT_CATEGORIES: CategoryItem[] = [
   { name: "운동", bg: "bg-purple-100", text: "text-purple-800", dot: "bg-purple-600" },
 ];
 
-export const CATEGORIES_STORAGE_KEY = "my_scheduler_categories_v2";
+export const STORAGE_KEY = "my_scheduler_categories_v2";
 
-// 저장된 전체 카테고리 목록 불러오기
 export function loadStoredCategories(): CategoryItem[] {
   if (typeof window === "undefined") return DEFAULT_CATEGORIES;
-  const saved = localStorage.getItem(CATEGORIES_STORAGE_KEY);
+  const saved = localStorage.getItem(STORAGE_KEY);
   if (saved) {
     try {
       const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
-      }
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
     } catch (e) {
       console.error(e);
     }
@@ -47,21 +42,18 @@ export function loadStoredCategories(): CategoryItem[] {
   return DEFAULT_CATEGORIES;
 }
 
-// 카테고리 이름으로 색상 스타일 가져오기
 export function getCategoryStyle(
   categoryName?: string | null,
   categoryList: CategoryItem[] = DEFAULT_CATEGORIES
 ): CategoryItem {
   const found = categoryList.find((c) => c.name === categoryName);
   if (found) return found;
-
-  const name = categoryName || "일반";
+  const name = categoryName || "업무";
   const hash = name.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
   const palette = COLOR_PALETTE[hash % COLOR_PALETTE.length];
   return { name, bg: palette.bg, text: palette.text, dot: palette.dot };
 }
 
-// 대한민국 양력 고정 공휴일
 const SOLAR_HOLIDAYS: Record<string, string> = {
   "01-01": "신정",
   "03-01": "삼일절",
@@ -73,13 +65,12 @@ const SOLAR_HOLIDAYS: Record<string, string> = {
   "12-25": "성탄절",
 };
 
-// 연도별 음력 공휴일 및 대체공휴일 (2025~2027)
 const YEARLY_HOLIDAYS: Record<string, string> = {
   "2025-01-28": "설날 연휴",
   "2025-01-29": "설날",
   "2025-01-30": "설날 연휴",
   "2025-03-03": "대체공휴일",
-  "2025-05-06": "부처님오신날/대체",
+  "2025-05-06": "부처님오신날",
   "2025-10-05": "추석 연휴",
   "2025-10-06": "추석",
   "2025-10-07": "추석 연휴",
@@ -101,4 +92,16 @@ const YEARLY_HOLIDAYS: Record<string, string> = {
   "2027-02-09": "대체공휴일",
   "2027-05-13": "부처님오신날",
   "2027-08-16": "대체공휴일",
-  "
+  "2027-09-14": "추석 연휴",
+  "2027-09-15": "추석",
+  "2027-09-16": "추석 연휴",
+  "2027-10-04": "대체공휴일",
+  "2027-10-11": "대체공휴일",
+};
+
+export function getKoreanHolidayName(dateStr: string): string | null {
+  if (!dateStr) return null;
+  if (YEARLY_HOLIDAYS[dateStr]) return YEARLY_HOLIDAYS[dateStr];
+  const mmdd = dateStr.slice(5);
+  return SOLAR_HOLIDAYS[mmdd] || null;
+}
