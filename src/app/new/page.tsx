@@ -4,19 +4,28 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import {
+  DEFAULT_CATEGORIES,
+  EXTRA_COLOR_PALETTE,
+  CategoryItem,
+} from "@/lib/constants";
 
 export default function NewSchedulePage() {
   const router = useRouter();
 
   const [title, setTitle] = useState("");
   const [date, setDate] = useState("");
+  const [category, setCategory] = useState("업무");
+  const [customCategories, setCustomCategories] = useState<CategoryItem[]>([]);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [showAddCategory, setShowAddCategory] = useState(false);
+
   const [hasTime, setHasTime] = useState(false);
   const [startTime, setStartTime] = useState("09:00");
   const [memo, setMemo] = useState("");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    // 1. 달력이나 요일을 눌러 넘어온 경우 주소창(?date=YYYY-MM-DD)에서 날짜 읽기
     const params = new URLSearchParams(window.location.search);
     const paramDate = params.get("date");
 
@@ -30,7 +39,16 @@ export default function NewSchedulePage() {
       setDate(`${yyyy}-${mm}-${dd}`);
     }
 
-    // 2. 로그인 확인
+    // 저장된 사용자 정의 카테고리 불러오기
+    const saved = localStorage.getItem("custom_categories");
+    if (saved) {
+      try {
+        setCustomCategories(JSON.parse(saved));
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
     async function checkAuth() {
       const {
         data: { user },
@@ -43,16 +61,36 @@ export default function NewSchedulePage() {
     checkAuth();
   }, [router]);
 
+  const allCategories = [...DEFAULT_CATEGORIES, ...customCategories];
+
+  // 새 카테고리 추가 함수
+  const handleAddCategory = () => {
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) return;
+    if (allCategories.some((c) => c.name === trimmed)) {
+      setCategory(trimmed);
+      setNewCategoryName("");
+      setShowAddCategory(false);
+      return;
+    }
+
+    const palette =
+      EXTRA_COLOR_PALETTE[customCategories.length % EXTRA_COLOR_PALETTE.length];
+    const newItem: CategoryItem = { name: trimmed, ...palette };
+    const updated = [...customCategories, newItem];
+
+    setCustomCategories(updated);
+    localStorage.setItem("custom_categories", JSON.stringify(updated));
+    setCategory(trimmed);
+    setNewCategoryName("");
+    setShowAddCategory(false);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!title.trim()) {
       alert("일정 제목을 입력해 주세요.");
-      return;
-    }
-
-    if (!date) {
-      alert("날짜를 선택해 주세요.");
       return;
     }
 
@@ -73,6 +111,7 @@ export default function NewSchedulePage() {
         user_id: user.id,
         title: title.trim(),
         date,
+        category,
         start_time: hasTime ? startTime : null,
         memo: memo.trim() ? memo.trim() : null,
         is_completed: false,
@@ -111,6 +150,7 @@ export default function NewSchedulePage() {
         </div>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-6">
+          {/* 1. 날짜 */}
           <div>
             <label className="block text-xs font-bold tracking-wider text-[#736B63] uppercase mb-2">
               선택된 날짜 <span className="text-[#8C6D58]">*</span>
@@ -124,6 +164,63 @@ export default function NewSchedulePage() {
             />
           </div>
 
+          {/* 2. 카테고리 선택 및 직접 추가 */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-xs font-bold tracking-wider text-[#736B63] uppercase">
+                카테고리 분류
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowAddCategory(!showAddCategory)}
+                className="text-xs font-semibold text-[#8C6D58] hover:underline"
+              >
+                {showAddCategory ? "닫기" : "+ 새 카테고리 만들기"}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {allCategories.map((cat) => {
+                const isSelected = category === cat.name;
+                return (
+                  <button
+                    key={cat.name}
+                    type="button"
+                    onClick={() => setCategory(cat.name)}
+                    className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold transition-all border ${
+                      isSelected
+                        ? `${cat.bg} ${cat.text} border-current shadow-sm scale-105`
+                        : "bg-[#F7F4EE] text-[#736B63] border-transparent hover:bg-[#EFEBE4]"
+                    }`}
+                  >
+                    <span className={`w-2 h-2 rounded-full ${cat.dot}`} />
+                    {cat.name}
+                  </button>
+                );
+              })}
+            </div>
+
+            {showAddCategory && (
+              <div className="mt-3 flex gap-2">
+                <input
+                  type="text"
+                  placeholder="새 카테고리 이름 (예: 가족, 독서)"
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  className="flex-1 text-sm px-3.5 py-2 rounded-xl border border-[#DDD6CC] bg-[#FBF9F5] focus:bg-white focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddCategory}
+                  className="px-4 py-2 text-xs font-bold text-white bg-[#2D2A26] rounded-xl hover:bg-[#1E1C1A]"
+                >
+                  추가
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* 3. 제목 */}
           <div>
             <label className="block text-xs font-bold tracking-wider text-[#736B63] uppercase mb-2">
               일정 내용 <span className="text-[#8C6D58]">*</span>
@@ -139,6 +236,7 @@ export default function NewSchedulePage() {
             />
           </div>
 
+          {/* 4. 시작 시간 */}
           <div className="bg-[#F7F4EE] p-4 rounded-2xl border border-[#EBE5DC]">
             <div className="flex items-center justify-between">
               <div>
@@ -170,6 +268,7 @@ export default function NewSchedulePage() {
             )}
           </div>
 
+          {/* 5. 메모 */}
           <div>
             <label className="block text-xs font-bold tracking-wider text-[#736B63] uppercase mb-2">
               메모 <span className="text-[10px] font-normal text-[#A39B91]">(선택)</span>
