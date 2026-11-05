@@ -20,8 +20,7 @@ export default function NewSchedulePage() {
   const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
   const [category, setCategory] = useState("업무");
 
-  // 카테고리 관리 패널 상태
-  const [isManagingCategories, setIsManagingCategories] = useState(false);
+  // 카테고리 추가 및 수정 입력 상태 (항상 바로 조작 가능)
   const [editingOriginalName, setEditingOriginalName] = useState<string | null>(null);
   const [catInputName, setCatInputName] = useState("");
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
@@ -63,13 +62,12 @@ export default function NewSchedulePage() {
     checkAuth();
   }, [router]);
 
-  // 카테고리 목록 로컬 저장 헬퍼
   const saveCategoriesToStorage = (updated: CategoryItem[]) => {
     setCategories(updated);
     localStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(updated));
   };
 
-  // 수정 모드 시작
+  // 카테고리 [수정] 버튼 클릭 시
   const startEditCategory = (item: CategoryItem) => {
     setEditingOriginalName(item.name);
     setCatInputName(item.name);
@@ -77,7 +75,7 @@ export default function NewSchedulePage() {
     setSelectedColorIdx(foundColorIdx >= 0 ? foundColorIdx : 0);
   };
 
-  // 추가 또는 수정 저장
+  // 카테고리 추가 또는 수정 완료
   const handleSaveCategory = async () => {
     const trimmed = catInputName.trim();
     if (!trimmed) {
@@ -94,7 +92,6 @@ export default function NewSchedulePage() {
     };
 
     if (editingOriginalName) {
-      // 이름 중복 체크 (자기 자신 제외)
       if (
         trimmed !== editingOriginalName &&
         categories.some((c) => c.name === trimmed)
@@ -109,7 +106,7 @@ export default function NewSchedulePage() {
       saveCategoriesToStorage(updated);
       setCategory(trimmed);
 
-      // 이름이 바뀌었다면 기존 DB 일정들의 카테고리 이름도 함께 업데이트
+      // 기존 DB 일정들의 카테고리 이름도 일괄 변경
       if (trimmed !== editingOriginalName) {
         const {
           data: { user },
@@ -126,7 +123,6 @@ export default function NewSchedulePage() {
       setEditingOriginalName(null);
       setCatInputName("");
     } else {
-      // 새 카테고리 추가
       if (categories.some((c) => c.name === trimmed)) {
         alert("이미 존재하는 카테고리 이름입니다.");
         return;
@@ -140,7 +136,7 @@ export default function NewSchedulePage() {
     }
   };
 
-  // 카테고리 삭제
+  // 카테고리 [×] 삭제 버튼 클릭 시
   const handleDeleteCategory = (targetName: string) => {
     if (categories.length <= 1) {
       alert("최소 1개의 카테고리는 남아있어야 합니다.");
@@ -159,6 +155,15 @@ export default function NewSchedulePage() {
       setEditingOriginalName(null);
       setCatInputName("");
     }
+  };
+
+  // 기본 카테고리로 초기화
+  const handleResetCategories = () => {
+    if (!confirm("기본 카테고리(업무, 개인, 중요, 공부, 운동)로 초기화할까요?")) return;
+    saveCategoriesToStorage(DEFAULT_CATEGORIES);
+    setCategory(DEFAULT_CATEGORIES[0].name);
+    setEditingOriginalName(null);
+    setCatInputName("");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -206,7 +211,7 @@ export default function NewSchedulePage() {
 
   return (
     <main className="min-h-screen bg-[#FBF9F5] text-[#2D2A26] py-8 px-4 font-sans">
-      <div className="max-w-lg mx-auto bg-white rounded-3xl border border-[#EBE5DC] p-7 md:p-9 shadow-[0_4px_24px_-8px_rgba(45,42,38,0.06)]">
+      <div className="max-w-lg mx-auto bg-white rounded-3xl border border-[#EBE5DC] p-6 md:p-8 shadow-[0_4px_24px_-8px_rgba(45,42,38,0.06)]">
         <div className="flex items-center justify-between pb-5 border-b border-[#F2EEE9]">
           <div>
             <span className="text-[10px] font-bold tracking-[0.2em] text-[#8C827A] uppercase block mb-1">
@@ -239,101 +244,214 @@ export default function NewSchedulePage() {
             />
           </div>
 
-          {/* 2. 카테고리 선택 및 수정·삭제 관리 */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-xs font-bold tracking-wider text-[#736B63] uppercase">
-                카테고리 분류
+          {/* 2. 카테고리 선택 + 수정/삭제 버튼 상시 노출 */}
+          <div className="bg-[#F7F4EE] p-4 rounded-2xl border border-[#EBE5DC] space-y-4">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold tracking-wider text-[#59524C] uppercase">
+                카테고리 선택 · 수정 · 삭제
               </label>
               <button
                 type="button"
-                onClick={() => {
-                  setIsManagingCategories(!isManagingCategories);
-                  setEditingOriginalName(null);
-                  setCatInputName("");
-                }}
-                className="text-xs font-semibold text-[#8C6D58] hover:underline"
+                onClick={handleResetCategories}
+                className="text-[11px] text-[#8C827A] hover:text-[#23201D] underline"
               >
-                {isManagingCategories
-                  ? "관리 닫기"
-                  : "⚙ 카테고리 관리 (추가·수정·삭제)"}
+                기본값 초기화
               </button>
             </div>
 
-            {/* 카테고리 선택 버튼들 */}
+            {/* 카테고리 칩 목록 (각 칩마다 선택 + 수정 + 삭제 버튼 바로 표시) */}
             <div className="flex flex-wrap gap-2">
               {categories.map((cat) => {
                 const isSelected = category === cat.name;
                 return (
-                  <button
+                  <div
                     key={cat.name}
-                    type="button"
-                    onClick={() => setCategory(cat.name)}
-                    className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold transition-all border ${
+                    className={`inline-flex items-center rounded-xl border transition-all ${
                       isSelected
-                        ? `${cat.bg}${cat.text} border-current shadow-sm scale-105`
-                        : "bg-[#F7F4EE] text-[#736B63] border-transparent hover:bg-[#EFEBE4]"
+                        ? `${cat.bg} ${cat.text} border-current shadow-sm ring-2 ring-[#2D2A26]/20`
+                        : "bg-white text-[#59524C] border-[#DDD6CC]"
                     }`}
                   >
-                    <span className={`w-2 h-2 rounded-full ${cat.dot}`} />
-                    {cat.name}
-                  </button>
+                    {/* 카테고리 선택 영역 */}
+                    <button
+                      type="button"
+                      onClick={() => setCategory(cat.name)}
+                      className="flex items-center gap-1.5 pl-3 pr-2 py-1.5 text-sm font-bold"
+                    >
+                      <span className={`w-2 h-2 rounded-full ${cat.dot}`} />
+                      {cat.name}
+                    </button>
+
+                    {/* 수정 버튼 */}
+                    <button
+                      type="button"
+                      onClick={() => startEditCategory(cat)}
+                      title={`${cat.name} 수정`}
+                      className="px-1.5 py-1.5 text-[11px] font-semibold opacity-70 hover:opacity-100 hover:underline border-l border-current/15"
+                    >
+                      수정
+                    </button>
+
+                    {/* 삭제 버튼 */}
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCategory(cat.name)}
+                      title={`${cat.name} 삭제`}
+                      className="pr-2.5 pl-1.5 py-1.5 text-xs font-bold text-red-600 opacity-75 hover:opacity-100"
+                    >
+                      ×
+                    </button>
+                  </div>
                 );
               })}
             </div>
 
-            {/* 카테고리 관리(수정/삭제/추가) 패널 */}
-            {isManagingCategories && (
-              <div className="mt-3 p-4 rounded-2xl bg-[#F7F4EE] border border-[#E5DEC9] space-y-4">
-                <div className="space-y-1.5">
-                  <span className="text-xs font-bold text-[#59524C] block">
-                    등록된 카테고리 (수정 또는 삭제)
-                  </span>
-                  <div className="divide-y divide-[#EBE5DC] bg-white rounded-xl border border-[#EBE5DC] px-3">
-                    {categories.map((cat) => (
-                      <div
-                        key={cat.name}
-                        className="flex items-center justify-between py-2 text-sm"
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className={`w-2.5 h-2.5 rounded-full ${cat.dot}`} />
-                          <span
-                            className={`text-xs font-bold px-2 py-0.5 rounded ${cat.bg} ${cat.text}`}
-                          >
-                            {cat.name}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => startEditCategory(cat)}
-                            className="text-xs font-semibold text-[#8C6D58] hover:underline px-1.5 py-0.5"
-                          >
-                            수정
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteCategory(cat.name)}
-                            className="text-xs font-semibold text-red-600 hover:underline px-1.5 py-0.5"
-                          >
-                            삭제
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+            {/* 카테고리 추가 / 수정 입력칸 (항상 열려 있음) */}
+            <div className="pt-3 border-t border-[#E5DEC9] space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[#403B35]">
+                  {editingOriginalName
+                    ? `✎ '${editingOriginalName}' 이름·색상 변경 중`
+                    : "+ 새 카테고리 만들기"}
+                </span>
+                {editingOriginalName && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingOriginalName(null);
+                      setCatInputName("");
+                    }}
+                    className="text-xs font-semibold text-red-600 hover:underline"
+                  >
+                    수정 취소
+                  </button>
+                )}
+              </div>
 
-                {/* 카테고리 추가 / 수정 입력 폼 */}
-                <div className="pt-2 border-t border-[#E5DEC9] space-y-3">
-                  <span className="text-xs font-bold text-[#59524C] block">
-                    {editingOriginalName
-                      ? `'${editingOriginalName}' 카테고리 수정`
-                      : "새 카테고리 추가"}
-                  </span>
+              {/* 색상 팔레트 */}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {COLOR_PALETTE.map((pal, idx) => (
+                  <button
+                    key={pal.label}
+                    type="button"
+                    onClick={() => setSelectedColorIdx(idx)}
+                    title={pal.label}
+                    className={`w-6 h-6 rounded-full flex items-center justify-center transition-transform ${
+                      pal.bg
+                    } ${
+                      selectedColorIdx === idx
+                        ? "ring-2 ring-[#2D2A26] scale-110"
+                        : "opacity-70 hover:opacity-100"
+                    }`}
+                  >
+                    <span className={`w-2.5 h-2.5 rounded-full ${pal.dot}`} />
+                  </button>
+                ))}
+              </div>
 
-                  {/* 색상 선택 동그라미 */}
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {COLOR_PALETTE.map((pal, idx) => (
-                      <button
-                        key={pal.label
+              {/* 이름 입력 및 저장 버튼 */}
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder={
+                    editingOriginalName
+                      ? "바꿀 카테고리 이름 입력"
+                      : "새 카테고리 이름 (예: 가족, 독서)"
+                  }
+                  value={catInputName}
+                  onChange={(e) => setCatInputName(e.target.value)}
+                  className="flex-1 text-sm px-3 py-2 rounded-xl border border-[#DDD6CC] bg-white focus:outline-none focus:border-[#2D2A26]"
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveCategory}
+                  className="px-4 py-2 text-xs font-bold text-white bg-[#8C6D58] hover:bg-[#735846] rounded-xl transition-colors"
+                >
+                  {editingOriginalName ? "변경 저장" : "카테고리 추가"}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* 3. 제목 */}
+          <div>
+            <label className="block text-xs font-bold tracking-wider text-[#736B63] uppercase mb-2">
+              일정 내용 <span className="text-[#8C6D58]">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              autoFocus
+              placeholder="예: 주간 기획 회의, 장보기"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="w-full text-lg px-4 py-3.5 rounded-xl border border-[#DDD6CC] bg-[#FBF9F5] focus:bg-white focus:outline-none focus:border-[#2D2A26] placeholder:text-[#A8A196]"
+            />
+          </div>
+
+          {/* 4. 시작 시간 */}
+          <div className="bg-[#F7F4EE] p-4 rounded-2xl border border-[#EBE5DC]">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-sm font-bold text-[#403B35] block">
+                  시작 시간 지정
+                </span>
+                <span className="text-xs text-[#8C827A]">
+                  체크 해제 시 시간 없는 할 일로 등록됩니다.
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                id="hasTime"
+                checked={hasTime}
+                onChange={(e) => setHasTime(e.target.checked)}
+                className="w-4 h-4 rounded accent-[#2D2A26] cursor-pointer"
+              />
+            </div>
+
+            {hasTime && (
+              <div className="mt-3 pt-3 border-t border-[#E8E2D8]">
+                <input
+                  type="time"
+                  value={startTime}
+                  onChange={(e) => setStartTime(e.target.value)}
+                  className="w-full text-base px-4 py-2.5 rounded-xl border border-[#DDD6CC] bg-white focus:outline-none focus:border-[#2D2A26]"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* 5. 메모 */}
+          <div>
+            <label className="block text-xs font-bold tracking-wider text-[#736B63] uppercase mb-2">
+              메모 <span className="text-[10px] font-normal text-[#A39B91]">(선택)</span>
+            </label>
+            <textarea
+              rows={3}
+              placeholder="참고사항이나 준비물을 적어두세요."
+              value={memo}
+              onChange={(e) => setMemo(e.target.value)}
+              className="w-full text-base px-4 py-3 rounded-xl border border-[#DDD6CC] bg-[#FBF9F5] focus:bg-white focus:outline-none focus:border-[#2D2A26] placeholder:text-[#A8A196] resize-none"
+            />
+          </div>
+
+          <div className="pt-2 flex gap-3">
+            <Link
+              href="/"
+              className="w-1/3 py-3.5 text-center text-sm font-semibold text-[#736B63] bg-[#EFEBE4] hover:bg-[#E5E0D8] rounded-xl transition-colors"
+            >
+              취소
+            </Link>
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-2/3 py-3.5 text-center text-white bg-[#2D2A26] hover:bg-[#1E1C1A] disabled:bg-[#8C827A] font-bold text-base rounded-xl shadow-md transition-all"
+            >
+              {loading ? "기록 중..." : "일정 저장"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </main>
+  );
+}
