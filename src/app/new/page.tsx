@@ -33,6 +33,7 @@ export default function NewSchedulePage() {
   const [loading, setLoading] = useState(false);
   const [fetchingData, setFetchingData] = useState(false);
 
+  // [핵심 해결] 마운트 및 URL 파라미터 감지 시 상태 완벽 리셋
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const paramDate = params.get("date");
@@ -41,8 +42,8 @@ export default function NewSchedulePage() {
     const loaded = loadStoredCategories();
     setCategories(loaded);
 
-    // 1. 기존 일정 수정 모드인 경우
     if (paramEditId) {
+      // 수정 모드: 해당 ID의 일정 정보 불러오기
       setEditId(paramEditId);
       setFetchingData(true);
 
@@ -62,6 +63,7 @@ export default function NewSchedulePage() {
             setStartTime(data.start_time);
           } else {
             setHasTime(false);
+            setStartTime("09:00");
           }
           setMemo(data.memo || "");
         } else {
@@ -73,7 +75,15 @@ export default function NewSchedulePage() {
 
       fetchExistingSchedule();
     } else {
-      // 2. 새 일정 등록 모드인 경우
+      // 새 일정 추가 모드: 무조건 모든 필드를 빈 상태로 초기화!
+      setEditId(null);
+      setTitle("");
+      setMemo("");
+      setHasTime(false);
+      setStartTime("09:00");
+      setEditingOriginalName(null);
+      setCatInputName("");
+
       if (paramDate) {
         setDate(paramDate);
       } else {
@@ -83,6 +93,7 @@ export default function NewSchedulePage() {
         const dd = String(now.getDate()).padStart(2, "0");
         setDate(`${yyyy}-${mm}-${dd}`);
       }
+
       if (loaded.length > 0) {
         setCategory(loaded[0].name);
       }
@@ -200,7 +211,6 @@ export default function NewSchedulePage() {
     setCatInputName("");
   };
 
-  // 등록 및 수정 완료 제출 함수
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -231,7 +241,6 @@ export default function NewSchedulePage() {
       };
 
       if (editId) {
-        // 기존 일정 수정 (UPDATE)
         const { error } = await supabase
           .from("schedules")
           .update(payload)
@@ -241,10 +250,13 @@ export default function NewSchedulePage() {
         if (error) {
           alert("수정 실패: " + error.message);
         } else {
+          setTitle("");
+          setMemo("");
+          setHasTime(false);
           router.push("/");
+          router.refresh();
         }
       } else {
-        // 새 일정 등록 (INSERT)
         const { error } = await supabase.from("schedules").insert({
           user_id: user.id,
           ...payload,
@@ -254,7 +266,11 @@ export default function NewSchedulePage() {
         if (error) {
           alert("등록 실패: " + error.message);
         } else {
+          setTitle("");
+          setMemo("");
+          setHasTime(false);
           router.push("/");
+          router.refresh();
         }
       }
     } catch (err) {
@@ -330,7 +346,7 @@ export default function NewSchedulePage() {
                     key={cat.name}
                     className={`inline-flex items-center rounded-xl border transition-all ${
                       isSelected
-                        ? `${cat.bg}${cat.text} border-current shadow-sm ring-2 ring-[#2D2A26]/20`
+                        ? `${cat.bg} ${cat.text} border-current shadow-sm ring-2 ring-[#2D2A26]/20`
                         : "bg-white text-[#59524C] border-[#DDD6CC]"
                     }`}
                   >
@@ -427,7 +443,7 @@ export default function NewSchedulePage() {
             </div>
           </div>
 
-          {/* 3. 제목 */}
+          {/* 3. 제목 (완전 리셋 보장) */}
           <div>
             <label className="block text-xs font-bold tracking-wider text-[#736B63] uppercase mb-2">
               일정 내용 <span className="text-[#8C6D58]">*</span>
