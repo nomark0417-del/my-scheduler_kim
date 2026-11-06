@@ -221,7 +221,7 @@ export default function HomePage() {
   const weekRangeLabel =
     weekList.length === 7 ? `${weekList[0].label} ~ ${weekList[6].label}` : "";
 
-  // 주간 단위 전체 일정 및 달성률 계산 (완료 여부와 무관한 실제 총량 기준)
+  // 현재 보고 있는 주간 전체 일정
   const weekDateSet = new Set(weekList.map((w) => w.dateStr));
   const weekAllSchedules = schedules.filter((s) => weekDateSet.has(s.date));
   const weekTotalCount = weekAllSchedules.length;
@@ -301,10 +301,10 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* 2. 화면 전체 100% 풀 와이드 메인 컨테이너 */}
+      {/* 2. 메인 컨테이너 */}
       <div className="w-full px-4 sm:px-6 lg:px-8 mt-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         
-        {/* ==================== [좌측: 달력 + 주간 달성률 위젯 + 오늘 요약] ==================== */}
+        {/* ==================== [좌측 사이드바: 달력 + 주간 달성률 + 오늘 요약] (3.5칸) ==================== */}
         <aside className="lg:col-span-4 xl:col-span-3 space-y-4 lg:sticky lg:top-24">
           {/* A. 월간 달력 */}
           <div className="bg-white rounded-2xl border border-[#EBE5DC] p-4 sm:p-5 shadow-[0_2px_12px_-4px_rgba(45,42,38,0.04)]">
@@ -457,7 +457,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* B. [신규] 좌측 사이드바 주간 달성률 미니 카드 */}
+          {/* B. 좌측 사이드바 주간 달성률 카드 */}
           <div className="bg-white rounded-2xl border border-[#EBE5DC] p-4 sm:p-5 shadow-[0_2px_12px_-4px_rgba(45,42,38,0.04)]">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-bold text-[#8C6D58] uppercase tracking-wider">
@@ -468,7 +468,6 @@ export default function HomePage() {
               </span>
             </div>
 
-            {/* 게이지 바 */}
             <div className="w-full bg-[#EFEBE4] h-2.5 rounded-full overflow-hidden mb-2.5">
               <div
                 className="bg-gradient-to-r from-[#8C6D58] to-[#2D2A26] h-full rounded-full transition-all duration-500 ease-out"
@@ -545,7 +544,7 @@ export default function HomePage() {
           </div>
         </aside>
 
-        {/* ==================== [우측: 주간 보드 + 대형 달성률 헤더 / 일간 상세] ==================== */}
+        {/* ==================== [우측: 주간 보드 + 일요일 옆 주간카테고리집계표] (8.5칸) ==================== */}
         <section className="lg:col-span-8 xl:col-span-9 space-y-4">
           <div className="flex bg-[#EFEBE4] p-1 rounded-xl">
             <button
@@ -613,7 +612,7 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* [신규] 풀와이드 맞춤형 주간 성취도 대시보드 카드 */}
+              {/* 주간 달성률 대시보드 바 */}
               <div className="bg-white rounded-2xl border border-[#EBE5DC] p-5 shadow-[0_2px_10px_-4px_rgba(45,42,38,0.04)] flex flex-col md:flex-row items-center justify-between gap-5">
                 <div className="flex items-center gap-4 w-full md:w-auto">
                   <div className="w-14 h-14 rounded-2xl bg-[#F7F4EE] border border-[#EBE5DC] flex flex-col items-center justify-center shrink-0">
@@ -632,7 +631,6 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                {/* 우측 게이지 바 */}
                 <div className="w-full md:w-1/2 flex flex-col gap-1.5">
                   <div className="flex justify-between text-xs font-bold">
                     <span className="text-[#8C827A]">목표 달성도</span>
@@ -647,8 +645,12 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* 3~4열 풀 와이드 요일 카드 그리드 */}
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
+              {/* 
+                7개 요일 카드 + 8번째 '주간 카테고리 집계표' 카드 배치!
+                2단 및 4단 그리드에서 일요일(7번째) 바로 우측(8번째)에 집계표가 놓입니다.
+              */}
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-4 gap-4">
+                {/* 1~7번째 카드: 월요일부터 일요일까지 */}
                 {weekList.map((day) => {
                   const daySchedules = filterList(
                     schedules.filter((s) => s.date === day.dateStr)
@@ -667,7 +669,7 @@ export default function HomePage() {
                   return (
                     <div
                       key={day.dateStr}
-                      className={`rounded-2xl p-4 border flex flex-col justify-between transition-all min-h-[160px] ${
+                      className={`rounded-2xl p-4 border flex flex-col justify-between transition-all min-h-[190px] ${
                         day.isToday
                           ? "bg-white border-[#8C6D58] shadow-[0_4px_16px_-4px_rgba(140,109,88,0.12)] ring-1 ring-[#8C6D58]/30"
                           : "bg-white border-[#EBE5DC] shadow-[0_2px_8px_-2px_rgba(45,42,38,0.03)]"
@@ -718,7 +720,7 @@ export default function HomePage() {
                         {daySchedules.length === 0 ? (
                           <div
                             onClick={() => goToAddWithDate(day.dateStr)}
-                            className="text-xs text-[#B5ADA3] py-4 cursor-pointer hover:text-[#736B63] text-center"
+                            className="text-xs text-[#B5ADA3] py-5 cursor-pointer hover:text-[#736B63] text-center"
                           >
                             일정 없음 (클릭하여 추가)
                           </div>
@@ -792,6 +794,62 @@ export default function HomePage() {
                     </div>
                   );
                 })}
+
+                {/* 
+                  ==================== [8번째 카드: 일요일 바로 우측 '주간 카테고리 집계표'] ====================
+                  사진에 첨부해주신 디자인을 1:1로 구현했습니다.
+                */}
+                <div className="rounded-2xl p-5 border border-[#E5DEC9] bg-[#F7F4EE] shadow-[0_2px_10px_-2px_rgba(45,42,38,0.04)] border-t-[3px] border-t-red-500 flex flex-col justify-between min-h-[190px]">
+                  <div>
+                    {/* 상단: SUM 뱃지 + 주간 카테고리 집계 + INDEX 라벨 */}
+                    <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#E8E1D5]">
+                      <div className="flex items-center gap-2">
+                        <span className="bg-[#2D2A26] text-white text-[10px] font-black px-1.5 py-0.5 rounded tracking-wider leading-none">
+                          SUM
+                        </span>
+                        <h4 className="text-sm font-bold text-[#23201D] tracking-tight">
+                          주간 카테고리 집계
+                        </h4>
+                      </div>
+                      <span className="text-[10px] font-bold text-[#8C827A] tracking-widest uppercase">
+                        INDEX
+                      </span>
+                    </div>
+
+                    {/* 카테고리별 건수 2열 카드 격자 (사진과 동일한 화이트 카드 배치) */}
+                    <div className="grid grid-cols-2 gap-2">
+                      {categories.map((cat) => {
+                        // 이번 주 전체 일정 중 해당 카테고리 일정 수 집계
+                        const count = weekAllSchedules.filter(
+                          (s) => (s.category || "업무") === cat.name
+                        ).length;
+
+                        return (
+                          <div
+                            key={cat.name}
+                            className="bg-white rounded-xl p-2.5 sm:p-3 border border-[#EBE5DC] flex items-center justify-between shadow-sm"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className={`w-3 h-3 rounded-sm ${cat.dot} shrink-0`} />
+                              <span className="text-xs sm:text-sm font-bold text-[#2D2A26] truncate">
+                                {cat.name}
+                              </span>
+                            </div>
+                            <span className="text-xs sm:text-sm font-extrabold text-[#23201D] shrink-0 ml-1">
+                              {count}
+                              <span className="text-[11px] font-medium text-[#8C827A] ml-0.5">건</span>
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* 하단 안내 설명글 (사진과 동일한 위치) */}
+                  <p className="text-[11px] text-[#8C827A] leading-relaxed pt-3 border-t border-[#E8E1D5] mt-3">
+                    이번 주간(월~일) 등록된 카테고리별 일정 분포 현황입니다. 균형 잡힌 주간 활동을 확인해 보세요.
+                  </p>
+                </div>
               </div>
             </div>
           )}
@@ -824,7 +882,6 @@ export default function HomePage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* 1. 할 일 체크리스트 */}
                 <div className="bg-white rounded-2xl border border-[#EBE5DC] p-5 shadow-[0_2px_8px_-2px_rgba(45,42,38,0.03)]">
                   <h4 className="text-sm font-bold text-[#59524C] mb-3 pb-2 border-b border-[#F2EEE9]">
                     할 일 체크리스트 ({selectedTodos.length})
@@ -894,7 +951,6 @@ export default function HomePage() {
                   )}
                 </div>
 
-                {/* 2. 시간별 일정 */}
                 <div className="bg-white rounded-2xl border border-[#EBE5DC] p-5 shadow-[0_2px_8px_-2px_rgba(45,42,38,0.03)]">
                   <h4 className="text-sm font-bold text-[#59524C] mb-3 pb-2 border-b border-[#F2EEE9]">
                     시간별 일정 ({selectedTimed.length})
