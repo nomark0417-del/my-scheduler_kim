@@ -48,7 +48,7 @@ export default function HomePage() {
   // 주간 핵심 메모
   const [weeklyMemo, setWeeklyMemo] = useState("");
 
-  // 좌측 빠른 일정 등록 상태 (날짜 자유 선택 지원)
+  // 좌측 빠른 일정 등록 상태
   const [quickDate, setQuickDate] = useState("");
   const [quickTitle, setQuickTitle] = useState("");
   const [quickTime, setQuickTime] = useState("");
@@ -105,10 +105,32 @@ export default function HomePage() {
     fetchSchedules();
   }, []);
 
-  // 달력에서 날짜를 선택할 때 빠른 등록의 날짜도 동기화
-  const handleSelectDate = (dateStr: string) => {
+  // [수정] 달력에서 날짜 클릭 시: 상세화면으로 넘어가지 않고, 주간 일정표 유지 + 주차 자동 동기화
+  const handleCalendarDateClick = (dateStr: string) => {
     setSelectedDate(dateStr);
     setQuickDate(dateStr);
+
+    // 클릭한 날짜가 포함된 주의 offset 계산하여 주간 일정표 자동 동기화
+    if (todayString) {
+      const [ty, tm, td] = todayString.split("-").map(Number);
+      const todayDate = new Date(ty, tm - 1, td);
+      const tDay = todayDate.getDay();
+      const todayMonday = new Date(todayDate);
+      todayMonday.setDate(todayDate.getDate() - tDay + (tDay === 0 ? -6 : 1));
+
+      const [cy, cm, cd] = dateStr.split("-").map(Number);
+      const clickDate = new Date(cy, cm - 1, cd);
+      const cDay = clickDate.getDay();
+      const clickMonday = new Date(clickDate);
+      clickMonday.setDate(clickDate.getDate() - cDay + (cDay === 0 ? -6 : 1));
+
+      const diffDays = Math.round(
+        (clickMonday.getTime() - todayMonday.getTime()) / (1000 * 60 * 60 * 24)
+      );
+      const calculatedOffset = Math.round(diffDays / 7);
+      setWeekOffset(calculatedOffset);
+    }
+    // setViewMode("day")를 호출하지 않아 주간 일정표 화면을 그대로 유지합니다!
   };
 
   const toggleComplete = async (id: string, currentStatus: boolean) => {
@@ -156,7 +178,6 @@ export default function HomePage() {
     router.push(`/new?editId=${id}`);
   };
 
-  // 좌측 빠른 일정 등록 제출 (자유 날짜 지정)
   const handleQuickAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickTitle.trim()) {
@@ -274,6 +295,7 @@ export default function HomePage() {
         dayIdx: i,
         holidayName: getKoreanHolidayName(dateStr),
         isToday: dateStr === todayString,
+        isSelected: dateStr === selectedDate,
       });
     }
     return week;
@@ -373,7 +395,7 @@ export default function HomePage() {
       {/* 2. 메인 컨테이너 */}
       <div className="w-full px-4 sm:px-6 lg:px-8 mt-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         
-        {/* ==================== [좌측 사이드바: 달력 + 주간 달성률 + 빠른 일정 등록(자유 날짜)] (3.5칸) ==================== */}
+        {/* ==================== [좌측 사이드바: 달력 + 주간 달성률 + 빠른 일정 등록] (3.5칸) ==================== */}
         <aside className="lg:col-span-4 xl:col-span-3 space-y-4 lg:sticky lg:top-24">
           {/* A. 월간 달력 */}
           <div className="bg-white rounded-2xl border border-[#EBE5DC] p-4 sm:p-5 shadow-[0_2px_12px_-4px_rgba(45,42,38,0.04)]">
@@ -393,8 +415,7 @@ export default function HomePage() {
                     const now = new Date();
                     setCalYear(now.getFullYear());
                     setCalMonth(now.getMonth() + 1);
-                    handleSelectDate(todayString);
-                    setWeekOffset(0);
+                    handleCalendarDateClick(todayString);
                   }}
                   className="px-2 py-0.5 text-xs font-semibold text-[#8C6D58] hover:bg-[#F7F2EC] rounded-md"
                 >
@@ -425,7 +446,6 @@ export default function HomePage() {
                   return <div key={`empty-${idx}`} className="h-11" />;
                 }
 
-                // 완료된 일정은 캘린더 점(Dot)에서 즉시 제외
                 const dayActiveItems = schedules.filter(
                   (s) => s.date === cell.dateStr && !s.is_completed
                 );
@@ -447,14 +467,7 @@ export default function HomePage() {
                 return (
                   <button
                     key={cell.dateStr}
-                    onClick={() => {
-                      if (selectedDate === cell.dateStr) {
-                        goToAddWithDate(cell.dateStr);
-                      } else {
-                        handleSelectDate(cell.dateStr);
-                        setViewMode("day");
-                      }
-                    }}
+                    onClick={() => handleCalendarDateClick(cell.dateStr)}
                     className={`h-11 rounded-xl flex flex-col items-center justify-start pt-1 relative transition-all ${
                       isSelected
                         ? "bg-[#2D2A26] text-white font-bold shadow-sm"
@@ -477,7 +490,6 @@ export default function HomePage() {
                       </span>
                     )}
 
-                    {/* 완료되지 않은 활성 일정이 있을 때만 카테고리 색상 점(Dot) 노출 */}
                     {dayActiveItems.length > 0 && (
                       <div className="flex items-center gap-0.5 mt-auto mb-1">
                         {dayActiveItems.slice(0, 3).map((ev) => {
@@ -512,7 +524,7 @@ export default function HomePage() {
 
             <div className="mt-3 pt-2.5 border-t border-[#F2EEE9] flex items-center justify-between">
               <div className="text-xs text-[#8C827A] truncate">
-                선택: <strong className="text-[#23201D]">{selectedDate}</strong>
+                선택일: <strong className="text-[#23201D]">{selectedDate}</strong>
                 {selectedHoliday && (
                   <span className="ml-1 text-red-600 font-bold">
                     ({selectedHoliday})
@@ -556,7 +568,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* C. 빠른 일정 등록 (날짜 자유 선택 기능 추가 + 중복되던 '오늘의 일정' 카드 제거) */}
+          {/* C. 빠른 일정 등록 (원하는 날짜 즉시 등록) */}
           <div className="bg-white rounded-2xl border border-[#EBE5DC] p-4 sm:p-5 shadow-[0_2px_12px_-4px_rgba(45,42,38,0.04)]">
             <div className="flex items-center justify-between pb-2 mb-3 border-b border-[#F2EEE9]">
               <div className="flex items-center gap-1.5">
@@ -565,11 +577,10 @@ export default function HomePage() {
                   빠른 일정 등록
                 </span>
               </div>
-              <span className="text-[10px] text-[#8C827A]">원하는 날짜 즉시 추가</span>
+              <span className="text-[10px] text-[#8C827A]">선택일 자동연동</span>
             </div>
 
             <form onSubmit={handleQuickAdd} className="space-y-2.5">
-              {/* 날짜 선택 인풋 (어느 날짜든 자유롭게 등록 가능) */}
               <div>
                 <label className="text-[11px] font-semibold text-[#736B63] block mb-1">
                   등록 날짜 선택
@@ -583,7 +594,6 @@ export default function HomePage() {
                 />
               </div>
 
-              {/* 일정 내용 */}
               <input
                 type="text"
                 required
@@ -593,7 +603,6 @@ export default function HomePage() {
                 className="w-full text-xs sm:text-sm px-3 py-2 rounded-xl border border-[#DDD6CC] bg-[#FBF9F5] focus:bg-white focus:outline-none focus:border-[#2D2A26] placeholder:text-[#A8A196]"
               />
 
-              {/* 카테고리 + 시간 + 등록 버튼 */}
               <div className="flex items-center gap-2">
                 <select
                   value={quickCategory}
@@ -792,7 +801,9 @@ export default function HomePage() {
                     <div
                       key={day.dateStr}
                       className={`rounded-2xl p-4 border flex flex-col justify-between transition-all h-[220px] ${
-                        day.isToday
+                        day.isSelected
+                          ? "bg-white border-[#2D2A26] shadow-[0_4px_16px_-4px_rgba(45,42,38,0.15)] ring-2 ring-[#2D2A26]"
+                          : day.isToday
                           ? "bg-white border-[#8C6D58] shadow-[0_4px_16px_-4px_rgba(140,109,88,0.12)] ring-1 ring-[#8C6D58]/30"
                           : "bg-white border-[#EBE5DC] shadow-[0_2px_8px_-2px_rgba(45,42,38,0.03)]"
                       }`}
@@ -823,7 +834,12 @@ export default function HomePage() {
                               {day.holidayName}
                             </span>
                           )}
-                          {day.isToday && (
+                          {day.isSelected && (
+                            <span className="text-[9px] font-bold uppercase bg-[#2D2A26] text-white px-1.5 py-0.5 rounded">
+                              선택됨
+                            </span>
+                          )}
+                          {day.isToday && !day.isSelected && (
                             <span className="text-[9px] font-bold uppercase bg-[#8C6D58] text-white px-1.5 py-0.5 rounded">
                               Today
                             </span>
@@ -854,7 +870,6 @@ export default function HomePage() {
                                 className="flex items-center justify-between py-2 group"
                               >
                                 <div className="flex items-center gap-2 flex-1 min-w-0">
-                                  {/* 완료 체크박스: 클릭 시 즉시 캘린더 점(Dot) 동기화 반영 */}
                                   <input
                                     type="checkbox"
                                     checked={item.is_completed}
