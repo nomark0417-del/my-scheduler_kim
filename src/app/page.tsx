@@ -45,6 +45,9 @@ export default function HomePage() {
   const [selectedDate, setSelectedDate] = useState("");
   const [weekOffset, setWeekOffset] = useState(0);
 
+  // 주간 핵심 메모 상태 (주차별로 저장)
+  const [weeklyMemo, setWeeklyMemo] = useState("");
+
   const [calYear, setCalYear] = useState(2026);
   const [calMonth, setCalMonth] = useState(11);
 
@@ -220,6 +223,22 @@ export default function HomePage() {
   const weekList = getWeekDates();
   const weekRangeLabel =
     weekList.length === 7 ? `${weekList[0].label} ~ ${weekList[6].label}` : "";
+
+  // 주차별 메모 불러오기
+  useEffect(() => {
+    if (weekRangeLabel) {
+      const savedMemo = localStorage.getItem(`weekly_memo_${weekRangeLabel}`) || "";
+      setWeeklyMemo(savedMemo);
+    }
+  }, [weekRangeLabel]);
+
+  // 주간 메모 저장
+  const handleMemoChange = (val: string) => {
+    setWeeklyMemo(val);
+    if (weekRangeLabel) {
+      localStorage.setItem(`weekly_memo_${weekRangeLabel}`, val);
+    }
+  };
 
   // 현재 보고 있는 주간 전체 일정
   const weekDateSet = new Set(weekList.map((w) => w.dateStr));
@@ -544,7 +563,7 @@ export default function HomePage() {
           </div>
         </aside>
 
-        {/* ==================== [우측: 주간 보드 + 일요일 옆 주간카테고리집계표] (8.5칸) ==================== */}
+        {/* ==================== [우측: 주간 보드 (2열 균등 크기) / 일간 상세] (8.5칸) ==================== */}
         <section className="lg:col-span-8 xl:col-span-9 space-y-4">
           <div className="flex bg-[#EFEBE4] p-1 rounded-xl">
             <button
@@ -555,7 +574,7 @@ export default function HomePage() {
                   : "text-[#736B63] hover:text-[#23201D]"
               }`}
             >
-              주간 일정표 (월~일 와이드 보드)
+              주간 일정표 (월~일 균등 2열 보드)
             </button>
             <button
               onClick={() => setViewMode("day")}
@@ -612,45 +631,33 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* 주간 달성률 대시보드 바 */}
-              <div className="bg-white rounded-2xl border border-[#EBE5DC] p-5 shadow-[0_2px_10px_-4px_rgba(45,42,38,0.04)] flex flex-col md:flex-row items-center justify-between gap-5">
-                <div className="flex items-center gap-4 w-full md:w-auto">
-                  <div className="w-14 h-14 rounded-2xl bg-[#F7F4EE] border border-[#EBE5DC] flex flex-col items-center justify-center shrink-0">
-                    <span className="text-[10px] font-bold text-[#8C6D58] uppercase">달성</span>
-                    <span className="text-lg font-black text-[#23201D] leading-none">
-                      {weekProgressRate}%
-                    </span>
-                  </div>
-                  <div>
+              {/* [수정] 중복되던 달성률 대신 배치된 '주간 핵심 목표 및 메모' 카드 */}
+              <div className="bg-white rounded-2xl border border-[#EBE5DC] p-4 sm:p-5 shadow-[0_2px_10px_-4px_rgba(45,42,38,0.04)]">
+                <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#F2EEE9]">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-[#8C6D58]" />
                     <h3 className="text-sm font-bold text-[#23201D]">
-                      {weekRangeLabel} 실천 통계
+                      {weekRangeLabel} 주간 핵심 메모 & 목표
                     </h3>
-                    <p className="text-xs text-[#8C827A] mt-0.5">
-                      총 {weekTotalCount}개 일정 중 {weekCompletedCount}개 완료 (남은 할 일 {weekTotalCount - weekCompletedCount}개)
-                    </p>
                   </div>
+                  <span className="text-[11px] text-[#8C827A]">
+                    입력 시 자동 저장됩니다
+                  </span>
                 </div>
-
-                <div className="w-full md:w-1/2 flex flex-col gap-1.5">
-                  <div className="flex justify-between text-xs font-bold">
-                    <span className="text-[#8C827A]">목표 달성도</span>
-                    <span className="text-[#8C6D58]">{weekCompletedCount} / {weekTotalCount} Complete</span>
-                  </div>
-                  <div className="w-full bg-[#EFEBE4] h-3 rounded-full overflow-hidden">
-                    <div
-                      className="bg-gradient-to-r from-[#8C6D58] via-[#59524C] to-[#2D2A26] h-full rounded-full transition-all duration-700 ease-out"
-                      style={{ width: `${weekProgressRate}%` }}
-                    />
-                  </div>
-                </div>
+                <textarea
+                  value={weeklyMemo}
+                  onChange={(e) => handleMemoChange(e.target.value)}
+                  placeholder="이번 주의 가장 중요한 프로젝트 목표, 잊지 말아야 할 주의사항, 주간 회고를 자유롭게 기록해 두세요."
+                  rows={2}
+                  className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-[#EBE5DC] bg-[#FBF9F5] focus:bg-white focus:outline-none focus:border-[#2D2A26] placeholder:text-[#A8A196] resize-none leading-relaxed"
+                />
               </div>
 
               {/* 
-                7개 요일 카드 + 8번째 '주간 카테고리 집계표' 카드 배치!
-                2단 및 4단 그리드에서 일요일(7번째) 바로 우측(8번째)에 집계표가 놓입니다.
+                [수정] 2열 고정 그리드 (md:grid-cols-2) & 모든 카드의 높이를 h-[220px]로 동일하게 통일!
+                월~토(6개) + 일요일(7번째) + 주간 카테고리 집계(8번째) = 총 8개 카드가 4행×2열로 완벽 대칭
               */}
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-4 gap-4">
-                {/* 1~7번째 카드: 월요일부터 일요일까지 */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {weekList.map((day) => {
                   const daySchedules = filterList(
                     schedules.filter((s) => s.date === day.dateStr)
@@ -669,58 +676,60 @@ export default function HomePage() {
                   return (
                     <div
                       key={day.dateStr}
-                      className={`rounded-2xl p-4 border flex flex-col justify-between transition-all min-h-[190px] ${
+                      className={`rounded-2xl p-4 border flex flex-col justify-between transition-all h-[220px] ${
                         day.isToday
                           ? "bg-white border-[#8C6D58] shadow-[0_4px_16px_-4px_rgba(140,109,88,0.12)] ring-1 ring-[#8C6D58]/30"
                           : "bg-white border-[#EBE5DC] shadow-[0_2px_8px_-2px_rgba(45,42,38,0.03)]"
                       }`}
                     >
-                      <div>
-                        <div className="flex justify-between items-center mb-2.5 pb-2 border-b border-[#F2EEE9]">
-                          <button
-                            onClick={() => goToAddWithDate(day.dateStr)}
-                            className="flex items-center gap-1.5 text-left group truncate"
+                      {/* 카드 상단 요일 바 (고정) */}
+                      <div className="flex justify-between items-center pb-2 border-b border-[#F2EEE9] shrink-0">
+                        <button
+                          onClick={() => goToAddWithDate(day.dateStr)}
+                          className="flex items-center gap-1.5 text-left group truncate"
+                        >
+                          <span
+                            className={`text-base font-bold group-hover:underline ${dayTitleColor}`}
                           >
-                            <span
-                              className={`text-base font-bold group-hover:underline ${dayTitleColor}`}
-                            >
-                              {day.dayName}요일
-                            </span>
-                            <span
-                              className={`text-xs font-medium ${
-                                isSundayOrHoliday
-                                  ? "text-red-500"
-                                  : isSaturday
-                                  ? "text-blue-500"
-                                  : "text-[#8C827A]"
-                              }`}
-                            >
-                              {day.label}
-                            </span>
-                            {day.holidayName && (
-                              <span className="text-[10px] font-bold text-red-600 bg-red-50 px-1.5 py-0.5 rounded truncate max-w-[80px]">
-                                {day.holidayName}
-                              </span>
-                            )}
-                            {day.isToday && (
-                              <span className="text-[9px] font-bold uppercase bg-[#8C6D58] text-white px-1.5 py-0.5 rounded">
-                                Today
-                              </span>
-                            )}
-                          </button>
-
-                          <button
-                            onClick={() => goToAddWithDate(day.dateStr)}
-                            className="text-xs font-semibold text-[#8C6D58] hover:text-[#23201D] bg-[#F7F4EE] hover:bg-[#EBE5DC] px-2 py-1 rounded-lg transition-colors shrink-0"
+                            {day.dayName}요일
+                          </span>
+                          <span
+                            className={`text-xs font-medium ${
+                              isSundayOrHoliday
+                                ? "text-red-500"
+                                : isSaturday
+                                ? "text-blue-500"
+                                : "text-[#8C827A]"
+                            }`}
                           >
-                            + 추가
-                          </button>
-                        </div>
+                            {day.label}
+                          </span>
+                          {day.holidayName && (
+                            <span className="text-[10px] font-bold text-red-600 bg-red-50 px-1.5 py-0.5 rounded truncate max-w-[80px]">
+                              {day.holidayName}
+                            </span>
+                          )}
+                          {day.isToday && (
+                            <span className="text-[9px] font-bold uppercase bg-[#8C6D58] text-white px-1.5 py-0.5 rounded">
+                              Today
+                            </span>
+                          )}
+                        </button>
 
+                        <button
+                          onClick={() => goToAddWithDate(day.dateStr)}
+                          className="text-xs font-semibold text-[#8C6D58] hover:text-[#23201D] bg-[#F7F4EE] hover:bg-[#EBE5DC] px-2 py-1 rounded-lg transition-colors shrink-0"
+                        >
+                          + 추가
+                        </button>
+                      </div>
+
+                      {/* 일정 목록 (높이 고정 & 초과 시 스크롤로 그리드 크기 유지) */}
+                      <div className="flex-1 overflow-y-auto pr-1 my-1">
                         {daySchedules.length === 0 ? (
                           <div
                             onClick={() => goToAddWithDate(day.dateStr)}
-                            className="text-xs text-[#B5ADA3] py-5 cursor-pointer hover:text-[#736B63] text-center"
+                            className="h-full flex items-center justify-center text-xs text-[#B5ADA3] cursor-pointer hover:text-[#736B63]"
                           >
                             일정 없음 (클릭하여 추가)
                           </div>
@@ -791,64 +800,68 @@ export default function HomePage() {
                           </div>
                         )}
                       </div>
+
+                      {/* 하단 개수 요약 */}
+                      <div className="pt-1.5 border-t border-[#F2EEE9] text-[11px] text-[#8C827A] flex justify-between shrink-0">
+                        <span>총 {daySchedules.length}건</span>
+                        <span>완료 {daySchedules.filter((s) => s.is_completed).length}건</span>
+                      </div>
                     </div>
                   );
                 })}
 
                 {/* 
-                  ==================== [8번째 카드: 일요일 바로 우측 '주간 카테고리 집계표'] ====================
-                  사진에 첨부해주신 디자인을 1:1로 구현했습니다.
+                  ==================== [8번째 카드: 주간 카테고리 집계표] ====================
+                  요일 카드와 정확히 같은 2열 크기 및 h-[220px] 높이로 통일 + 하단 설명 텍스트 제거
                 */}
-                <div className="rounded-2xl p-5 border border-[#E5DEC9] bg-[#F7F4EE] shadow-[0_2px_10px_-2px_rgba(45,42,38,0.04)] border-t-[3px] border-t-red-500 flex flex-col justify-between min-h-[190px]">
-                  <div>
-                    {/* 상단: SUM 뱃지 + 주간 카테고리 집계 + INDEX 라벨 */}
-                    <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#E8E1D5]">
-                      <div className="flex items-center gap-2">
-                        <span className="bg-[#2D2A26] text-white text-[10px] font-black px-1.5 py-0.5 rounded tracking-wider leading-none">
-                          SUM
-                        </span>
-                        <h4 className="text-sm font-bold text-[#23201D] tracking-tight">
-                          주간 카테고리 집계
-                        </h4>
-                      </div>
-                      <span className="text-[10px] font-bold text-[#8C827A] tracking-widest uppercase">
-                        INDEX
+                <div className="rounded-2xl p-4 sm:p-5 border border-[#E5DEC9] bg-[#F7F4EE] shadow-[0_2px_8px_-2px_rgba(45,42,38,0.03)] border-t-[3px] border-t-red-500 flex flex-col justify-between h-[220px]">
+                  {/* 상단 헤더 */}
+                  <div className="flex items-center justify-between pb-2.5 border-b border-[#E8E1D5] shrink-0">
+                    <div className="flex items-center gap-2">
+                      <span className="bg-[#2D2A26] text-white text-[10px] font-black px-1.5 py-0.5 rounded tracking-wider leading-none">
+                        SUM
                       </span>
+                      <h4 className="text-sm font-bold text-[#23201D] tracking-tight">
+                        주간 카테고리 집계
+                      </h4>
                     </div>
-
-                    {/* 카테고리별 건수 2열 카드 격자 (사진과 동일한 화이트 카드 배치) */}
-                    <div className="grid grid-cols-2 gap-2">
-                      {categories.map((cat) => {
-                        // 이번 주 전체 일정 중 해당 카테고리 일정 수 집계
-                        const count = weekAllSchedules.filter(
-                          (s) => (s.category || "업무") === cat.name
-                        ).length;
-
-                        return (
-                          <div
-                            key={cat.name}
-                            className="bg-white rounded-xl p-2.5 sm:p-3 border border-[#EBE5DC] flex items-center justify-between shadow-sm"
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className={`w-3 h-3 rounded-sm ${cat.dot} shrink-0`} />
-                              <span className="text-xs sm:text-sm font-bold text-[#2D2A26] truncate">
-                                {cat.name}
-                              </span>
-                            </div>
-                            <span className="text-xs sm:text-sm font-extrabold text-[#23201D] shrink-0 ml-1">
-                              {count}
-                              <span className="text-[11px] font-medium text-[#8C827A] ml-0.5">건</span>
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
+                    <span className="text-[10px] font-bold text-[#8C827A] tracking-widest uppercase">
+                      INDEX
+                    </span>
                   </div>
 
-                  {/* 하단 안내 설명글 (사진과 동일한 위치) */}
-                  <p className="text-[11px] text-[#8C827A] leading-relaxed pt-3 border-t border-[#E8E1D5] mt-3">
-                    이번 주간(월~일) 등록된 카테고리별 일정 분포 현황입니다. 균형 잡힌 주간 활동을 확인해 보세요.
-                  </p>
+                  {/* 2열 카테고리 박스 격자 (설명글 제거 후 높이에 맞춰 쾌적하게 확장) */}
+                  <div className="flex-1 overflow-y-auto pr-1 my-2 grid grid-cols-2 gap-2 content-start">
+                    {categories.map((cat) => {
+                      const count = weekAllSchedules.filter(
+                        (s) => (s.category || "업무") === cat.name
+                      ).length;
+
+                      return (
+                        <div
+                          key={cat.name}
+                          className="bg-white rounded-xl p-2.5 border border-[#EBE5DC] flex items-center justify-between shadow-sm"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className={`w-3 h-3 rounded-sm ${cat.dot} shrink-0`} />
+                            <span className="text-xs sm:text-sm font-bold text-[#2D2A26] truncate">
+                              {cat.name}
+                            </span>
+                          </div>
+                          <span className="text-xs sm:text-sm font-extrabold text-[#23201D] shrink-0 ml-1">
+                            {count}
+                            <span className="text-[11px] font-medium text-[#8C827A] ml-0.5">건</span>
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* 하단 요약 바 */}
+                  <div className="pt-2 border-t border-[#E8E1D5] text-[11px] text-[#8C827A] flex justify-between shrink-0">
+                    <span>전체 {categories.length}개 분류</span>
+                    <span>주간 합계: <strong className="text-[#23201D]">{weekTotalCount}건</strong></span>
+                  </div>
                 </div>
               </div>
             </div>
