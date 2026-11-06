@@ -41,12 +41,19 @@ export default function HomePage() {
   const [viewMode, setViewMode] = useState<"week" | "day">("week");
   const [hideCompleted, setHideCompleted] = useState(false);
 
+  // [신규] 글자 크기 조절 상태: 'normal'(보통) | 'large'(크게) | 'xl'(아주 크게)
+  const [fontSizeMode, setFontSizeMode] = useState<"normal" | "large" | "xl">("normal");
+
   const [todayString, setTodayString] = useState("");
   const [selectedDate, setSelectedDate] = useState("");
   const [weekOffset, setWeekOffset] = useState(0);
 
-  const [weeklyMemo, setWeeklyMemo] = useState("");
+  // [신규] 주간 핵심 메모 3분할 상태
+  const [memoGoal, setMemoGoal] = useState("");
+  const [memoTask, setMemoTask] = useState("");
+  const [memoReview, setMemoReview] = useState("");
 
+  // 좌측 빠른 일정 등록 상태
   const [quickDate, setQuickDate] = useState("");
   const [quickTitle, setQuickTitle] = useState("");
   const [quickTime, setQuickTime] = useState("");
@@ -100,8 +107,24 @@ export default function HomePage() {
       setQuickCategory(loadedCats[0].name);
     }
 
+    // 저장된 글자 크기 불러오기
+    const savedFontSize = localStorage.getItem("my_scheduler_font_size") as
+      | "normal"
+      | "large"
+      | "xl"
+      | null;
+    if (savedFontSize) {
+      setFontSizeMode(savedFontSize);
+    }
+
     fetchSchedules();
   }, []);
+
+  // 글자 크기 변경 및 로컬 저장
+  const handleFontSizeChange = (mode: "normal" | "large" | "xl") => {
+    setFontSizeMode(mode);
+    localStorage.setItem("my_scheduler_font_size", mode);
+  };
 
   const handleCalendarDateClick = (dateStr: string) => {
     setSelectedDate(dateStr);
@@ -165,12 +188,10 @@ export default function HomePage() {
     router.push("/login");
   };
 
-  // 새 일정 추가 전용 함수 (editId 없이 오직 date만 전달)
   const goToAddWithDate = (dateStr: string) => {
     router.push(`/new?date=${dateStr}`);
   };
 
-  // 기존 일정 수정 전용 함수
   const goToEditSchedule = (id: string) => {
     router.push(`/new?editId=${id}`);
   };
@@ -288,6 +309,8 @@ export default function HomePage() {
       week.push({
         dateStr,
         label: `${mm}.${dd}`,
+        dayNumStr: `${dd}`, // 큰 날짜 표시용
+        monthStr: `${mm}`,
         dayName: weekDays[i],
         dayIdx: i,
         holidayName: getKoreanHolidayName(dateStr),
@@ -302,18 +325,28 @@ export default function HomePage() {
   const weekRangeLabel =
     weekList.length === 7 ? `${weekList[0].label} ~ ${weekList[6].label}` : "";
 
+  // [신규] 3분할 주간 메모 로딩
   useEffect(() => {
     if (weekRangeLabel) {
-      const savedMemo = localStorage.getItem(`weekly_memo_${weekRangeLabel}`) || "";
-      setWeeklyMemo(savedMemo);
+      setMemoGoal(localStorage.getItem(`weekly_memo_goal_${weekRangeLabel}`) || "");
+      setMemoTask(localStorage.getItem(`weekly_memo_task_${weekRangeLabel}`) || "");
+      setMemoReview(localStorage.getItem(`weekly_memo_review_${weekRangeLabel}`) || "");
     }
   }, [weekRangeLabel]);
 
-  const handleMemoChange = (val: string) => {
-    setWeeklyMemo(val);
-    if (weekRangeLabel) {
-      localStorage.setItem(`weekly_memo_${weekRangeLabel}`, val);
-    }
+  const handleGoalChange = (val: string) => {
+    setMemoGoal(val);
+    if (weekRangeLabel) localStorage.setItem(`weekly_memo_goal_${weekRangeLabel}`, val);
+  };
+
+  const handleTaskChange = (val: string) => {
+    setMemoTask(val);
+    if (weekRangeLabel) localStorage.setItem(`weekly_memo_task_${weekRangeLabel}`, val);
+  };
+
+  const handleReviewChange = (val: string) => {
+    setMemoReview(val);
+    if (weekRangeLabel) localStorage.setItem(`weekly_memo_review_${weekRangeLabel}`, val);
   };
 
   const weekDateSet = new Set(weekList.map((w) => w.dateStr));
@@ -344,9 +377,26 @@ export default function HomePage() {
     );
   };
 
+  // 글자 크기에 따른 클래스 매핑
+  const textClass = {
+    title:
+      fontSizeMode === "xl"
+        ? "text-lg font-bold"
+        : fontSizeMode === "large"
+        ? "text-base font-semibold"
+        : "text-sm font-medium",
+    time:
+      fontSizeMode === "xl"
+        ? "text-xs font-black px-2 py-1"
+        : fontSizeMode === "large"
+        ? "text-[11px] font-bold px-1.5 py-0.5"
+        : "text-[10px] font-bold px-1.5 py-0.5",
+  };
+
   return (
     <main className="min-h-screen bg-[#FBF9F5] text-[#2D2A26] pb-28 font-sans selection:bg-[#EBE5DC]">
-      <header className="sticky top-0 z-20 bg-[#FBF9F5]/95 backdrop-blur-md border-b border-[#EBE5DC] px-4 sm:px-8 py-4">
+      {/* 1. 상단 화면 전체 100% 풀 와이드 헤더 */}
+      <header className="sticky top-0 z-20 bg-[#FBF9F5]/95 backdrop-blur-md border-b border-[#EBE5DC] px-4 sm:px-8 py-3.5">
         <div className="w-full flex items-center justify-between">
           <div className="flex items-center gap-3">
             <span className="text-[10px] font-semibold tracking-[0.2em] text-[#8C827A] uppercase hidden sm:block">
@@ -358,7 +408,44 @@ export default function HomePage() {
             </h1>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-4">
+            {/* [신규] 글자 크기 조절 컨트롤 버튼 */}
+            <div className="flex items-center bg-[#EFEBE4] p-0.5 rounded-lg border border-[#DDD6CC]">
+              <button
+                onClick={() => handleFontSizeChange("normal")}
+                className={`px-2 py-1 text-xs font-semibold rounded-md transition-all ${
+                  fontSizeMode === "normal"
+                    ? "bg-white text-[#23201D] shadow-sm font-bold"
+                    : "text-[#736B63] hover:text-[#23201D]"
+                }`}
+                title="글자 크기: 보통"
+              >
+                가
+              </button>
+              <button
+                onClick={() => handleFontSizeChange("large")}
+                className={`px-2 py-1 text-xs font-semibold rounded-md transition-all ${
+                  fontSizeMode === "large"
+                    ? "bg-white text-[#23201D] shadow-sm font-bold text-sm"
+                    : "text-[#736B63] hover:text-[#23201D]"
+                }`}
+                title="글자 크기: 크게"
+              >
+                가+
+              </button>
+              <button
+                onClick={() => handleFontSizeChange("xl")}
+                className={`px-2 py-1 text-xs font-semibold rounded-md transition-all ${
+                  fontSizeMode === "xl"
+                    ? "bg-white text-[#23201D] shadow-sm font-black text-base"
+                    : "text-[#736B63] hover:text-[#23201D]"
+                }`}
+                title="글자 크기: 아주 크게"
+              >
+                가++
+              </button>
+            </div>
+
             <label className="flex items-center gap-1.5 text-xs font-medium text-[#736B63] cursor-pointer select-none bg-[#F2EEE9] px-3 py-1.5 rounded-lg">
               <input
                 type="checkbox"
@@ -388,7 +475,10 @@ export default function HomePage() {
         </div>
       </header>
 
+      {/* 2. 메인 컨테이너 */}
       <div className="w-full px-4 sm:px-6 lg:px-8 mt-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        {/* ==================== [좌측 사이드바] ==================== */}
         <aside className="lg:col-span-4 xl:col-span-3 space-y-4 lg:sticky lg:top-24">
           {/* 달력 */}
           <div className="bg-white rounded-2xl border border-[#EBE5DC] p-4 sm:p-5 shadow-[0_2px_12px_-4px_rgba(45,42,38,0.04)]">
@@ -629,7 +719,7 @@ export default function HomePage() {
           </div>
         </aside>
 
-        {/* 주간 보드 영역 */}
+        {/* ==================== [우측 메인 섹션] ==================== */}
         <section className="lg:col-span-8 xl:col-span-9 space-y-4">
           <div className="flex bg-[#EFEBE4] p-1 rounded-xl">
             <button
@@ -654,6 +744,7 @@ export default function HomePage() {
             </button>
           </div>
 
+          {/* ---------------- A. 주간 플래너 뷰 ---------------- */}
           {viewMode === "week" && (
             <div className="space-y-4">
               {/* 내비게이션 바 */}
@@ -696,32 +787,73 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* 주간 메모 */}
+              {/* [신규] 3분할 주간 핵심 메모 그리드 (목표 / 중점 업무 / 주간 회고) */}
               <div className="bg-white rounded-2xl border border-[#EBE5DC] p-4 sm:p-5 shadow-[0_2px_10px_-4px_rgba(45,42,38,0.04)]">
-                <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#F2EEE9]">
+                <div className="flex items-center justify-between pb-2 mb-3 border-b border-[#F2EEE9]">
                   <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-[#8C6D58]" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#8C6D58]" />
                     <h3 className="text-sm font-bold text-[#23201D]">
-                      {weekRangeLabel} 주간 핵심 메모 & 목표
+                      {weekRangeLabel} 주간 핵심 플랜 & 회고 (3분할 메모)
                     </h3>
                   </div>
                   <span className="text-[11px] text-[#8C827A]">
-                    입력 시 자동 저장됩니다
+                    입력 시 자동 저장
                   </span>
                 </div>
-                <textarea
-                  value={weeklyMemo}
-                  onChange={(e) => handleMemoChange(e.target.value)}
-                  placeholder="이번 주의 가장 중요한 프로젝트 목표, 주의사항, 주간 회고를 자유롭게 기록해 두세요."
-                  rows={2}
-                  className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-[#EBE5DC] bg-[#FBF9F5] focus:bg-white focus:outline-none focus:border-[#2D2A26] placeholder:text-[#A8A196] resize-none leading-relaxed"
-                />
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {/* 1. 주간 핵심 목표 */}
+                  <div className="bg-[#FBF9F5] p-3 rounded-xl border border-[#EBE5DC] flex flex-col">
+                    <span className="text-xs font-bold text-[#8C6D58] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#8C6D58]" />
+                      ① 이번 주 핵심 목표
+                    </span>
+                    <textarea
+                      value={memoGoal}
+                      onChange={(e) => handleGoalChange(e.target.value)}
+                      placeholder="이번 주 반드시 완수할 핵심 목표 1~2가지..."
+                      rows={3}
+                      className="w-full text-xs sm:text-sm bg-transparent focus:bg-white p-2 rounded-lg border border-transparent focus:border-[#DDD6CC] focus:outline-none placeholder:text-[#A8A196] resize-none leading-relaxed flex-1"
+                    />
+                  </div>
+
+                  {/* 2. 중점 추진 업무 */}
+                  <div className="bg-[#FBF9F5] p-3 rounded-xl border border-[#EBE5DC] flex flex-col">
+                    <span className="text-xs font-bold text-[#59524C] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#59524C]" />
+                      ② 중점 추진 업무 / To-Do
+                    </span>
+                    <textarea
+                      value={memoTask}
+                      onChange={(e) => handleTaskChange(e.target.value)}
+                      placeholder="우선순위가 높은 세부 실천 항목들을 메모하세요..."
+                      rows={3}
+                      className="w-full text-xs sm:text-sm bg-transparent focus:bg-white p-2 rounded-lg border border-transparent focus:border-[#DDD6CC] focus:outline-none placeholder:text-[#A8A196] resize-none leading-relaxed flex-1"
+                    />
+                  </div>
+
+                  {/* 3. 주간 메모 & 회고 */}
+                  <div className="bg-[#FBF9F5] p-3 rounded-xl border border-[#EBE5DC] flex flex-col">
+                    <span className="text-xs font-bold text-[#736B63] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#736B63]" />
+                      ③ 주간 회고 & 주의사항
+                    </span>
+                    <textarea
+                      value={memoReview}
+                      onChange={(e) => handleReviewChange(e.target.value)}
+                      placeholder="한 주의 피드백, 개선점, 아이디어를 적어보세요..."
+                      rows={3}
+                      className="w-full text-xs sm:text-sm bg-transparent focus:bg-white p-2 rounded-lg border border-transparent focus:border-[#DDD6CC] focus:outline-none placeholder:text-[#A8A196] resize-none leading-relaxed flex-1"
+                    />
+                  </div>
+                </div>
               </div>
 
-              {/* 주간 카드 그리드 */}
+              {/* 주간 카드 그리드 (2열) */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* 1. 주간 카테고리 집계표 */}
-                <div className="rounded-2xl p-4 sm:p-5 border border-[#E5DEC9] bg-[#F7F4EE] shadow-[0_2px_8px_-2px_rgba(45,42,38,0.03)] border-t-[3px] border-t-red-500 flex flex-col justify-between h-[225px] overflow-hidden">
+                
+                {/* 1번: SUM 주간 카테고리 집계표 */}
+                <div className="rounded-2xl p-4 sm:p-5 border border-[#E5DEC9] bg-[#F7F4EE] shadow-[0_2px_8px_-2px_rgba(45,42,38,0.03)] border-t-[3px] border-t-red-500 flex flex-col justify-between h-[235px] overflow-hidden">
                   <div className="flex items-center justify-between pb-2.5 border-b border-[#E8E1D5] shrink-0">
                     <div className="flex items-center gap-2">
                       <span className="bg-[#2D2A26] text-white text-[10px] font-black px-1.5 py-0.5 rounded tracking-wider leading-none">
@@ -768,7 +900,7 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                {/* 2~8. 월~일 요일 카드 */}
+                {/* 2~8번: 월요일 ~ 일요일 요일 카드 */}
                 {weekList.map((day) => {
                   const daySchedules = filterList(
                     schedules.filter((s) => s.date === day.dateStr)
@@ -782,16 +914,19 @@ export default function HomePage() {
                   );
 
                   let dayTitleColor = "text-[#23201D]";
+                  let dayNumColor = "text-[#23201D]";
                   if (isSundayOrHoliday) {
                     dayTitleColor = "text-red-600";
+                    dayNumColor = "text-red-600";
                   } else if (isSaturday) {
                     dayTitleColor = "text-blue-600";
+                    dayNumColor = "text-blue-600";
                   }
 
                   return (
                     <div
                       key={day.dateStr}
-                      className={`rounded-2xl border flex flex-col justify-between transition-all h-[225px] overflow-hidden ${
+                      className={`rounded-2xl border flex flex-col justify-between transition-all h-[235px] overflow-hidden ${
                         day.isSelected
                           ? "bg-white border-[#2D2A26] shadow-[0_4px_16px_-4px_rgba(45,42,38,0.15)] ring-2 ring-[#2D2A26]"
                           : day.isToday
@@ -799,7 +934,7 @@ export default function HomePage() {
                           : "bg-white border-[#EBE5DC] shadow-[0_2px_8px_-2px_rgba(45,42,38,0.03)]"
                       }`}
                     >
-                      {/* 상단 모서리 카테고리 컬러 바 */}
+                      {/* [상단 모서리 카테고리 컬러 바] */}
                       <div className="h-1.5 w-full flex shrink-0">
                         {dayCategoryNames.length === 0 ? (
                           <div className="w-full bg-[#EBE5DC]" />
@@ -819,41 +954,45 @@ export default function HomePage() {
 
                       <div className="p-4 flex-1 flex flex-col justify-between overflow-hidden">
                         <div>
-                          {/* 요일 헤더 (+ 추가 버튼은 무조건 깨끗한 새 일정 추가) */}
-                          <div className="flex justify-between items-center pb-2 border-b border-[#F2EEE9] shrink-0">
+                          {/* [수정] 대형 볼드 날짜 숫자 및 헤더 */}
+                          <div className="flex justify-between items-center pb-2.5 border-b border-[#F2EEE9] shrink-0">
                             <button
                               onClick={() => goToAddWithDate(day.dateStr)}
-                              className="flex items-center gap-1.5 text-left group truncate"
+                              className="flex items-center gap-2.5 text-left group truncate"
                               title="이 날짜에 새 일정 추가"
                             >
+                              {/* 큼직하고 굵은 날짜 숫자 */}
                               <span
-                                className={`text-base font-bold group-hover:underline ${dayTitleColor}`}
+                                className={`text-2xl font-black tracking-tight leading-none ${dayNumColor}`}
                               >
-                                {day.dayName}요일
+                                {day.dayNumStr}
                               </span>
-                              <span
-                                className={`text-xs font-medium ${
-                                  isSundayOrHoliday
-                                    ? "text-red-500"
-                                    : isSaturday
-                                    ? "text-blue-500"
-                                    : "text-[#8C827A]"
-                                }`}
-                              >
-                                {day.label}
-                              </span>
-                              {day.holidayName && (
-                                <span className="text-[10px] font-bold text-red-600 bg-red-50 px-1.5 py-0.5 rounded truncate max-w-[80px]">
-                                  {day.holidayName}
-                                </span>
-                              )}
+
+                              <div className="flex flex-col">
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className={`text-sm font-bold group-hover:underline ${dayTitleColor}`}
+                                  >
+                                    {day.dayName}요일
+                                  </span>
+                                  <span className="text-[11px] font-medium text-[#8C827A]">
+                                    ({day.monthStr}월)
+                                  </span>
+                                </div>
+                                {day.holidayName && (
+                                  <span className="text-[10px] font-bold text-red-600 bg-red-50 px-1.5 py-0.5 rounded truncate max-w-[90px] mt-0.5">
+                                    {day.holidayName}
+                                  </span>
+                                )}
+                              </div>
+
                               {day.isSelected && (
-                                <span className="text-[9px] font-bold uppercase bg-[#2D2A26] text-white px-1.5 py-0.5 rounded">
+                                <span className="text-[9px] font-bold uppercase bg-[#2D2A26] text-white px-1.5 py-0.5 rounded ml-1">
                                   선택됨
                                 </span>
                               )}
                               {day.isToday && !day.isSelected && (
-                                <span className="text-[9px] font-bold uppercase bg-[#8C6D58] text-white px-1.5 py-0.5 rounded">
+                                <span className="text-[9px] font-bold uppercase bg-[#8C6D58] text-white px-1.5 py-0.5 rounded ml-1">
                                   Today
                                 </span>
                               )}
@@ -861,15 +1000,15 @@ export default function HomePage() {
 
                             <button
                               onClick={() => goToAddWithDate(day.dateStr)}
-                              className="text-xs font-semibold text-[#8C6D58] hover:text-[#23201D] bg-[#F7F4EE] hover:bg-[#EBE5DC] px-2 py-1 rounded-lg transition-colors shrink-0"
+                              className="text-xs font-semibold text-[#8C6D58] hover:text-[#23201D] bg-[#F7F4EE] hover:bg-[#EBE5DC] px-2.5 py-1 rounded-lg transition-colors shrink-0"
                               title="새 일정 등록"
                             >
                               + 추가
                             </button>
                           </div>
 
-                          {/* 일정 목록 (일정 텍스트 클릭 시에만 수정 이동, 빈 여백 클릭 시 새 일정 추가) */}
-                          <div className="overflow-y-auto pr-1 my-1 max-h-[110px]">
+                          {/* 일정 목록 */}
+                          <div className="overflow-y-auto pr-1 my-1 max-h-[115px]">
                             {daySchedules.length === 0 ? (
                               <div
                                 onClick={() => goToAddWithDate(day.dateStr)}
@@ -896,7 +1035,6 @@ export default function HomePage() {
                                         className="w-4 h-4 rounded accent-[#2D2A26] cursor-pointer shrink-0"
                                       />
 
-                                      {/* [수정 분리] 오직 글씨 부분을 클릭할 때만 수정 모드로 이동 */}
                                       <div
                                         onClick={(e) => {
                                           e.stopPropagation();
@@ -906,7 +1044,9 @@ export default function HomePage() {
                                         title="터치하여 일정 수정"
                                       >
                                         {item.start_time ? (
-                                          <span className="text-[11px] font-bold text-[#8C6D58] bg-[#F7F2EC] px-1.5 py-0.5 rounded shrink-0">
+                                          <span
+                                            className={`font-bold text-[#8C6D58] bg-[#F7F2EC] rounded shrink-0 ${textClass.time}`}
+                                          >
                                             {item.start_time}
                                           </span>
                                         ) : (
@@ -916,11 +1056,12 @@ export default function HomePage() {
                                         )}
                                         {renderCategoryBadge(item.category)}
 
+                                        {/* 조절된 글자 크기가 적용된 제목 */}
                                         <span
-                                          className={`text-sm truncate ${
+                                          className={`truncate ${textClass.title} ${
                                             item.is_completed
                                               ? "line-through text-[#A39B91]"
-                                              : "text-[#23201D] font-medium"
+                                              : "text-[#23201D]"
                                           }`}
                                         >
                                           {item.title}
@@ -951,7 +1092,6 @@ export default function HomePage() {
                                   </div>
                                 ))}
 
-                                {/* 기존 일정이 있더라도 아래 빈 여백을 누르면 새 일정 추가 가능 */}
                                 <div
                                   onClick={() => goToAddWithDate(day.dateStr)}
                                   className="py-1 text-center text-[10px] text-[#C9C2B7] hover:text-[#8C6D58] cursor-pointer"
@@ -976,7 +1116,7 @@ export default function HomePage() {
             </div>
           )}
 
-          {/* 일간 상세 뷰 */}
+          {/* ---------------- B. 선택 날짜 상세 뷰 ---------------- */}
           {viewMode === "day" && (
             <div className="space-y-4">
               <div className="bg-white rounded-2xl border border-[#EBE5DC] p-5 flex items-center justify-between">
@@ -1036,7 +1176,7 @@ export default function HomePage() {
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 {renderCategoryBadge(item.category)}
                                 <span
-                                  className={`text-sm font-medium ${
+                                  className={`truncate ${textClass.title} ${
                                     item.is_completed
                                       ? "line-through text-[#A39B91]"
                                       : "text-[#23201D]"
@@ -1103,12 +1243,14 @@ export default function HomePage() {
                               className="cursor-pointer hover:opacity-80 transition-opacity flex-1 min-w-0"
                             >
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="text-[11px] font-bold text-[#8C6D58] bg-[#F7F2EC] px-1.5 py-0.5 rounded">
+                                <span
+                                  className={`font-bold text-[#8C6D58] bg-[#F7F2EC] rounded ${textClass.time}`}
+                                >
                                   {item.start_time}
                                 </span>
                                 {renderCategoryBadge(item.category)}
                                 <span
-                                  className={`text-sm font-medium ${
+                                  className={`truncate ${textClass.title} ${
                                     item.is_completed
                                       ? "line-through text-[#A39B91]"
                                       : "text-[#23201D]"
@@ -1150,6 +1292,7 @@ export default function HomePage() {
         </section>
       </div>
 
+      {/* 우측 하단 플로팅 일정 추가 버튼 */}
       <button
         onClick={() => goToAddWithDate(selectedDate || todayString)}
         className="fixed bottom-8 right-8 bg-[#2D2A26] hover:bg-[#1E1C1A] text-[#FAF8F5] font-semibold text-base px-6 py-3.5 rounded-full shadow-[0_8px_20px_rgba(45,42,38,0.25)] flex items-center gap-2 transition-transform hover:scale-105 active:scale-95 z-30"
