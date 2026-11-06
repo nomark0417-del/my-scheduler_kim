@@ -45,10 +45,8 @@ export default function HomePage() {
   const [selectedDate, setSelectedDate] = useState("");
   const [weekOffset, setWeekOffset] = useState(0);
 
-  // 주간 핵심 메모
   const [weeklyMemo, setWeeklyMemo] = useState("");
 
-  // 좌측 빠른 일정 등록 상태
   const [quickDate, setQuickDate] = useState("");
   const [quickTitle, setQuickTitle] = useState("");
   const [quickTime, setQuickTime] = useState("");
@@ -167,10 +165,12 @@ export default function HomePage() {
     router.push("/login");
   };
 
+  // 새 일정 추가 전용 함수 (editId 없이 오직 date만 전달)
   const goToAddWithDate = (dateStr: string) => {
     router.push(`/new?date=${dateStr}`);
   };
 
+  // 기존 일정 수정 전용 함수
   const goToEditSchedule = (id: string) => {
     router.push(`/new?editId=${id}`);
   };
@@ -346,7 +346,6 @@ export default function HomePage() {
 
   return (
     <main className="min-h-screen bg-[#FBF9F5] text-[#2D2A26] pb-28 font-sans selection:bg-[#EBE5DC]">
-      {/* 1. 상단 화면 전체 100% 풀 와이드 헤더 */}
       <header className="sticky top-0 z-20 bg-[#FBF9F5]/95 backdrop-blur-md border-b border-[#EBE5DC] px-4 sm:px-8 py-4">
         <div className="w-full flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -389,12 +388,9 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* 2. 메인 컨테이너 */}
       <div className="w-full px-4 sm:px-6 lg:px-8 mt-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        
-        {/* ==================== [좌측 사이드바: 달력 + 주간 달성률 + 빠른 일정 등록] (3.5칸) ==================== */}
         <aside className="lg:col-span-4 xl:col-span-3 space-y-4 lg:sticky lg:top-24">
-          {/* A. 월간 달력 */}
+          {/* 달력 */}
           <div className="bg-white rounded-2xl border border-[#EBE5DC] p-4 sm:p-5 shadow-[0_2px_12px_-4px_rgba(45,42,38,0.04)]">
             <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-[#F2EEE9]">
               <h2 className="text-base sm:text-lg font-bold text-[#23201D]">
@@ -521,7 +517,7 @@ export default function HomePage() {
 
             <div className="mt-3 pt-2.5 border-t border-[#F2EEE9] flex items-center justify-between">
               <div className="text-xs text-[#8C827A] truncate">
-                선택일: <strong className="text-[#23201D]">{selectedDate}</strong>
+                선택: <strong className="text-[#23201D]">{selectedDate}</strong>
                 {selectedHoliday && (
                   <span className="ml-1 text-red-600 font-bold">
                     ({selectedHoliday})
@@ -537,7 +533,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* B. 주간 실천 달성률 카드 */}
+          {/* 주간 달성률 */}
           <div className="bg-white rounded-2xl border border-[#EBE5DC] p-4 sm:p-5 shadow-[0_2px_12px_-4px_rgba(45,42,38,0.04)]">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-bold text-[#8C6D58] uppercase tracking-wider">
@@ -565,7 +561,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* C. 빠른 일정 등록 (원하는 날짜 즉시 등록) */}
+          {/* 빠른 일정 등록 */}
           <div className="bg-white rounded-2xl border border-[#EBE5DC] p-4 sm:p-5 shadow-[0_2px_12px_-4px_rgba(45,42,38,0.04)]">
             <div className="flex items-center justify-between pb-2 mb-3 border-b border-[#F2EEE9]">
               <div className="flex items-center gap-1.5">
@@ -633,7 +629,7 @@ export default function HomePage() {
           </div>
         </aside>
 
-        {/* ==================== [우측: 주간 보드 (1번: 집계표, 2~8번: 월~일 요일)] (8.5칸) ==================== */}
+        {/* 주간 보드 영역 */}
         <section className="lg:col-span-8 xl:col-span-9 space-y-4">
           <div className="flex bg-[#EFEBE4] p-1 rounded-xl">
             <button
@@ -658,10 +654,9 @@ export default function HomePage() {
             </button>
           </div>
 
-          {/* ---------------- A. 주간 플래너 뷰 ---------------- */}
           {viewMode === "week" && (
             <div className="space-y-4">
-              {/* 주간 내비게이션 바 */}
+              {/* 내비게이션 바 */}
               <div className="bg-white rounded-2xl border border-[#EBE5DC] px-5 py-3 flex items-center justify-between shadow-[0_2px_10px_-4px_rgba(45,42,38,0.04)]">
                 <button
                   onClick={() => setWeekOffset((w) => w - 1)}
@@ -701,7 +696,7 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* 주간 핵심 목표 및 메모 */}
+              {/* 주간 메모 */}
               <div className="bg-white rounded-2xl border border-[#EBE5DC] p-4 sm:p-5 shadow-[0_2px_10px_-4px_rgba(45,42,38,0.04)]">
                 <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#F2EEE9]">
                   <div className="flex items-center gap-2">
@@ -723,14 +718,9 @@ export default function HomePage() {
                 />
               </div>
 
-              {/* 
-                2열 고정 그리드
-                1번: 주간 카테고리 집계표
-                2번~8번: 월요일 ~ 일요일 순차 배치
-              */}
+              {/* 주간 카드 그리드 */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                
-                {/* 1번 카드: SUM 주간 카테고리 집계표 */}
+                {/* 1. 주간 카테고리 집계표 */}
                 <div className="rounded-2xl p-4 sm:p-5 border border-[#E5DEC9] bg-[#F7F4EE] shadow-[0_2px_8px_-2px_rgba(45,42,38,0.03)] border-t-[3px] border-t-red-500 flex flex-col justify-between h-[225px] overflow-hidden">
                   <div className="flex items-center justify-between pb-2.5 border-b border-[#E8E1D5] shrink-0">
                     <div className="flex items-center gap-2">
@@ -778,7 +768,7 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                {/* 2번~8번 카드: 월요일부터 일요일까지 */}
+                {/* 2~8. 월~일 요일 카드 */}
                 {weekList.map((day) => {
                   const daySchedules = filterList(
                     schedules.filter((s) => s.date === day.dateStr)
@@ -787,7 +777,6 @@ export default function HomePage() {
                     day.dayIdx === 6 || Boolean(day.holidayName);
                   const isSaturday = day.dayIdx === 5 && !isSundayOrHoliday;
 
-                  // [신규] 해당 요일에 등록된 일정들의 고유 카테고리 목록 추출
                   const dayCategoryNames = Array.from(
                     new Set(daySchedules.map((s) => s.category || "업무"))
                   );
@@ -810,7 +799,7 @@ export default function HomePage() {
                           : "bg-white border-[#EBE5DC] shadow-[0_2px_8px_-2px_rgba(45,42,38,0.03)]"
                       }`}
                     >
-                      {/* [신규] 요일 카드 상단 모서리 카테고리 컬러 바 (연동) */}
+                      {/* 상단 모서리 카테고리 컬러 바 */}
                       <div className="h-1.5 w-full flex shrink-0">
                         {dayCategoryNames.length === 0 ? (
                           <div className="w-full bg-[#EBE5DC]" />
@@ -830,11 +819,12 @@ export default function HomePage() {
 
                       <div className="p-4 flex-1 flex flex-col justify-between overflow-hidden">
                         <div>
-                          {/* 요일 헤더 */}
+                          {/* 요일 헤더 (+ 추가 버튼은 무조건 깨끗한 새 일정 추가) */}
                           <div className="flex justify-between items-center pb-2 border-b border-[#F2EEE9] shrink-0">
                             <button
                               onClick={() => goToAddWithDate(day.dateStr)}
                               className="flex items-center gap-1.5 text-left group truncate"
+                              title="이 날짜에 새 일정 추가"
                             >
                               <span
                                 className={`text-base font-bold group-hover:underline ${dayTitleColor}`}
@@ -872,17 +862,19 @@ export default function HomePage() {
                             <button
                               onClick={() => goToAddWithDate(day.dateStr)}
                               className="text-xs font-semibold text-[#8C6D58] hover:text-[#23201D] bg-[#F7F4EE] hover:bg-[#EBE5DC] px-2 py-1 rounded-lg transition-colors shrink-0"
+                              title="새 일정 등록"
                             >
                               + 추가
                             </button>
                           </div>
 
-                          {/* 일정 목록 */}
+                          {/* 일정 목록 (일정 텍스트 클릭 시에만 수정 이동, 빈 여백 클릭 시 새 일정 추가) */}
                           <div className="overflow-y-auto pr-1 my-1 max-h-[110px]">
                             {daySchedules.length === 0 ? (
                               <div
                                 onClick={() => goToAddWithDate(day.dateStr)}
                                 className="py-7 flex items-center justify-center text-xs text-[#B5ADA3] cursor-pointer hover:text-[#736B63]"
+                                title="클릭하여 새 일정 추가"
                               >
                                 일정 없음 (클릭하여 추가)
                               </div>
@@ -904,8 +896,12 @@ export default function HomePage() {
                                         className="w-4 h-4 rounded accent-[#2D2A26] cursor-pointer shrink-0"
                                       />
 
+                                      {/* [수정 분리] 오직 글씨 부분을 클릭할 때만 수정 모드로 이동 */}
                                       <div
-                                        onClick={() => goToEditSchedule(item.id)}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          goToEditSchedule(item.id);
+                                        }}
                                         className="flex items-center flex-wrap gap-1.5 flex-1 cursor-pointer min-w-0 hover:opacity-80 transition-opacity"
                                         title="터치하여 일정 수정"
                                       >
@@ -934,15 +930,19 @@ export default function HomePage() {
 
                                     <div className="flex items-center gap-1 shrink-0 ml-1.5">
                                       <button
-                                        onClick={() => goToEditSchedule(item.id)}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          goToEditSchedule(item.id);
+                                        }}
                                         className="text-[11px] font-semibold text-[#8C6D58] hover:underline px-1 py-0.5"
                                       >
                                         수정
                                       </button>
                                       <button
-                                        onClick={() =>
-                                          deleteSchedule(item.id, item.title)
-                                        }
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          deleteSchedule(item.id, item.title);
+                                        }}
                                         className="text-[11px] text-[#C9C2B7] hover:text-[#C84B31] px-1 py-0.5"
                                       >
                                         삭제
@@ -950,12 +950,20 @@ export default function HomePage() {
                                     </div>
                                   </div>
                                 ))}
+
+                                {/* 기존 일정이 있더라도 아래 빈 여백을 누르면 새 일정 추가 가능 */}
+                                <div
+                                  onClick={() => goToAddWithDate(day.dateStr)}
+                                  className="py-1 text-center text-[10px] text-[#C9C2B7] hover:text-[#8C6D58] cursor-pointer"
+                                  title="이 날짜에 새 일정 추가"
+                                >
+                                  + 새 일정 추가
+                                </div>
                               </div>
                             )}
                           </div>
                         </div>
 
-                        {/* 하단 집계 요약 */}
                         <div className="pt-1.5 border-t border-[#F2EEE9] text-[11px] text-[#8C827A] flex justify-between shrink-0">
                           <span>총 {daySchedules.length}건</span>
                           <span>완료 {daySchedules.filter((s) => s.is_completed).length}건</span>
@@ -968,7 +976,7 @@ export default function HomePage() {
             </div>
           )}
 
-          {/* ---------------- B. 선택 날짜 상세 뷰 ---------------- */}
+          {/* 일간 상세 뷰 */}
           {viewMode === "day" && (
             <div className="space-y-4">
               <div className="bg-white rounded-2xl border border-[#EBE5DC] p-5 flex items-center justify-between">
@@ -1142,7 +1150,6 @@ export default function HomePage() {
         </section>
       </div>
 
-      {/* 우측 하단 플로팅 일정 추가 버튼 */}
       <button
         onClick={() => goToAddWithDate(selectedDate || todayString)}
         className="fixed bottom-8 right-8 bg-[#2D2A26] hover:bg-[#1E1C1A] text-[#FAF8F5] font-semibold text-base px-6 py-3.5 rounded-full shadow-[0_8px_20px_rgba(45,42,38,0.25)] flex items-center gap-2 transition-transform hover:scale-105 active:scale-95 z-30"
