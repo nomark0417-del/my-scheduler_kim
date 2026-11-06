@@ -221,7 +221,17 @@ export default function HomePage() {
   const weekRangeLabel =
     weekList.length === 7 ? `${weekList[0].label} ~ ${weekList[6].label}` : "";
 
-  // 오늘 날짜 일정
+  // 주간 단위 전체 일정 및 달성률 계산 (완료 여부와 무관한 실제 총량 기준)
+  const weekDateSet = new Set(weekList.map((w) => w.dateStr));
+  const weekAllSchedules = schedules.filter((s) => weekDateSet.has(s.date));
+  const weekTotalCount = weekAllSchedules.length;
+  const weekCompletedCount = weekAllSchedules.filter((s) => s.is_completed).length;
+  const weekProgressRate =
+    weekTotalCount > 0
+      ? Math.round((weekCompletedCount / weekTotalCount) * 100)
+      : 0;
+
+  // 오늘 일정
   const todaySchedules = filterList(
     schedules.filter((s) => s.date === todayString)
   );
@@ -248,13 +258,14 @@ export default function HomePage() {
 
   return (
     <main className="min-h-screen bg-[#FBF9F5] text-[#2D2A26] pb-28 font-sans selection:bg-[#EBE5DC]">
-      {/* 1. 상단 와이드 헤더 */}
-      <header className="sticky top-0 z-20 bg-[#FBF9F5]/95 backdrop-blur-md border-b border-[#EBE5DC] px-6 py-4">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div>
-            <span className="text-[10px] font-semibold tracking-[0.2em] text-[#8C827A] uppercase block">
-              Personal Journal & Planner
+      {/* 1. 상단 화면 전체 100% 풀 와이드 헤더 */}
+      <header className="sticky top-0 z-20 bg-[#FBF9F5]/95 backdrop-blur-md border-b border-[#EBE5DC] px-4 sm:px-8 py-4">
+        <div className="w-full flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <span className="text-[10px] font-semibold tracking-[0.2em] text-[#8C827A] uppercase hidden sm:block">
+              Journal & Planner
             </span>
+            <span className="hidden sm:inline text-slate-300">|</span>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#23201D]">
               나의 스케줄러
             </h1>
@@ -290,21 +301,21 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* 2. 메인 와이드 그리드 레이아웃 (PC max-w-7xl) */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      {/* 2. 화면 전체 100% 풀 와이드 메인 컨테이너 */}
+      <div className="w-full px-4 sm:px-6 lg:px-8 mt-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         
-        {/* ==================== [좌측: 월간 달력 + 오늘의 핵심 할 일 카드] (4칸) ==================== */}
-        <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-24">
+        {/* ==================== [좌측: 달력 + 주간 달성률 위젯 + 오늘 요약] ==================== */}
+        <aside className="lg:col-span-4 xl:col-span-3 space-y-4 lg:sticky lg:top-24">
           {/* A. 월간 달력 */}
-          <div className="bg-white rounded-2xl border border-[#EBE5DC] p-5 shadow-[0_2px_12px_-4px_rgba(45,42,38,0.04)]">
-            <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#F2EEE9]">
-              <h2 className="text-lg font-bold text-[#23201D]">
+          <div className="bg-white rounded-2xl border border-[#EBE5DC] p-4 sm:p-5 shadow-[0_2px_12px_-4px_rgba(45,42,38,0.04)]">
+            <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-[#F2EEE9]">
+              <h2 className="text-base sm:text-lg font-bold text-[#23201D]">
                 {calYear}년 {calMonth}월
               </h2>
               <div className="flex items-center gap-1">
                 <button
                   onClick={handlePrevMonth}
-                  className="px-2.5 py-1 text-sm font-bold text-[#736B63] hover:text-[#23201D] hover:bg-[#F5F2EC] rounded-lg"
+                  className="px-2 py-0.5 text-sm font-bold text-[#736B63] hover:text-[#23201D] hover:bg-[#F5F2EC] rounded-lg"
                 >
                   ‹
                 </button>
@@ -316,13 +327,13 @@ export default function HomePage() {
                     setSelectedDate(todayString);
                     setWeekOffset(0);
                   }}
-                  className="px-2 py-1 text-xs font-semibold text-[#8C6D58] hover:bg-[#F7F2EC] rounded-md"
+                  className="px-2 py-0.5 text-xs font-semibold text-[#8C6D58] hover:bg-[#F7F2EC] rounded-md"
                 >
                   오늘
                 </button>
                 <button
                   onClick={handleNextMonth}
-                  className="px-2.5 py-1 text-sm font-bold text-[#736B63] hover:text-[#23201D] hover:bg-[#F5F2EC] rounded-lg"
+                  className="px-2 py-0.5 text-sm font-bold text-[#736B63] hover:text-[#23201D] hover:bg-[#F5F2EC] rounded-lg"
                 >
                   ›
                 </button>
@@ -342,7 +353,7 @@ export default function HomePage() {
             <div className="grid grid-cols-7 gap-1">
               {calendarCells.map((cell, idx) => {
                 if (!cell.dateStr) {
-                  return <div key={`empty-${idx}`} className="h-12" />;
+                  return <div key={`empty-${idx}`} className="h-11" />;
                 }
 
                 const dayItems = filterList(
@@ -374,7 +385,7 @@ export default function HomePage() {
                         setViewMode("day");
                       }
                     }}
-                    className={`h-12 rounded-xl flex flex-col items-center justify-start pt-1 relative transition-all ${
+                    className={`h-11 rounded-xl flex flex-col items-center justify-start pt-1 relative transition-all ${
                       isSelected
                         ? "bg-[#2D2A26] text-white font-bold shadow-sm"
                         : isToday
@@ -382,7 +393,7 @@ export default function HomePage() {
                         : "hover:bg-[#F7F4EE]"
                     }`}
                   >
-                    <span className={`text-sm leading-none ${dateTextColor}`}>
+                    <span className={`text-xs leading-none ${dateTextColor}`}>
                       {cell.dayNum}
                     </span>
 
@@ -428,9 +439,9 @@ export default function HomePage() {
               })}
             </div>
 
-            <div className="mt-4 pt-3 border-t border-[#F2EEE9] flex items-center justify-between">
-              <div className="text-xs text-[#8C827A]">
-                선택일: <strong className="text-[#23201D]">{selectedDate}</strong>
+            <div className="mt-3 pt-2.5 border-t border-[#F2EEE9] flex items-center justify-between">
+              <div className="text-xs text-[#8C827A] truncate">
+                선택: <strong className="text-[#23201D]">{selectedDate}</strong>
                 {selectedHoliday && (
                   <span className="ml-1 text-red-600 font-bold">
                     ({selectedHoliday})
@@ -439,21 +450,50 @@ export default function HomePage() {
               </div>
               <button
                 onClick={() => goToAddWithDate(selectedDate)}
-                className="text-xs font-bold text-white bg-[#8C6D58] hover:bg-[#735846] px-3 py-1.5 rounded-lg transition-colors"
+                className="text-xs font-bold text-white bg-[#8C6D58] hover:bg-[#735846] px-2.5 py-1 rounded-lg transition-colors shrink-0"
               >
-                + {selectedDate.slice(5)} 일정 등록
+                + 등록
               </button>
             </div>
           </div>
 
-          {/* B. 좌측 빈 공간을 채워주는 '오늘의 핵심 요약' 카드 */}
-          <div className="bg-white rounded-2xl border border-[#EBE5DC] p-5 shadow-[0_2px_12px_-4px_rgba(45,42,38,0.04)]">
-            <div className="flex items-center justify-between pb-2 mb-3 border-b border-[#F2EEE9]">
+          {/* B. [신규] 좌측 사이드바 주간 달성률 미니 카드 */}
+          <div className="bg-white rounded-2xl border border-[#EBE5DC] p-4 sm:p-5 shadow-[0_2px_12px_-4px_rgba(45,42,38,0.04)]">
+            <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-bold text-[#8C6D58] uppercase tracking-wider">
-                Today Summary
+                주간 실천 달성률
               </span>
-              <span className="text-xs font-medium text-[#8C827A]">
-                {todaySchedules.filter((s) => s.is_completed).length} / {todaySchedules.length} 완료
+              <span className="text-base font-extrabold text-[#23201D]">
+                {weekProgressRate}%
+              </span>
+            </div>
+
+            {/* 게이지 바 */}
+            <div className="w-full bg-[#EFEBE4] h-2.5 rounded-full overflow-hidden mb-2.5">
+              <div
+                className="bg-gradient-to-r from-[#8C6D58] to-[#2D2A26] h-full rounded-full transition-all duration-500 ease-out"
+                style={{ width: `${weekProgressRate}%` }}
+              />
+            </div>
+
+            <div className="flex justify-between text-[11px] text-[#8C827A]">
+              <span>
+                완료 <strong className="text-[#23201D]">{weekCompletedCount}</strong>건
+              </span>
+              <span>
+                남은 일정 <strong className="text-[#8C6D58]">{weekTotalCount - weekCompletedCount}</strong>건
+              </span>
+            </div>
+          </div>
+
+          {/* C. 오늘의 핵심 할 일 요약 */}
+          <div className="bg-white rounded-2xl border border-[#EBE5DC] p-4 sm:p-5 shadow-[0_2px_12px_-4px_rgba(45,42,38,0.04)]">
+            <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-[#F2EEE9]">
+              <span className="text-xs font-bold text-[#8C6D58] uppercase tracking-wider">
+                오늘의 일정 ({todaySchedules.length})
+              </span>
+              <span className="text-[11px] font-medium text-[#8C827A]">
+                {todaySchedules.filter((s) => s.is_completed).length}개 완료
               </span>
             </div>
 
@@ -462,7 +502,7 @@ export default function HomePage() {
                 오늘 예정된 일정이 없습니다.
               </p>
             ) : (
-              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                 {todaySchedules.map((item) => (
                   <div
                     key={item.id}
@@ -505,9 +545,8 @@ export default function HomePage() {
           </div>
         </aside>
 
-        {/* ==================== [우측: 주간 뷰(2단 카드) / 일간 상세 뷰(좌우 분할)] (8칸) ==================== */}
-        <section className="lg:col-span-8 space-y-4">
-          {/* 상단 탭 전환 */}
+        {/* ==================== [우측: 주간 보드 + 대형 달성률 헤더 / 일간 상세] ==================== */}
+        <section className="lg:col-span-8 xl:col-span-9 space-y-4">
           <div className="flex bg-[#EFEBE4] p-1 rounded-xl">
             <button
               onClick={() => setViewMode("week")}
@@ -517,7 +556,7 @@ export default function HomePage() {
                   : "text-[#736B63] hover:text-[#23201D]"
               }`}
             >
-              주간 일정표 (월~일 보드)
+              주간 일정표 (월~일 와이드 보드)
             </button>
             <button
               onClick={() => setViewMode("day")}
@@ -531,10 +570,10 @@ export default function HomePage() {
             </button>
           </div>
 
-          {/* ---------------- A. 주간 플래너 뷰 (PC에서 좌우 2단 카드 그리드로 화면 꽉 채움) ---------------- */}
+          {/* ---------------- A. 주간 플래너 뷰 ---------------- */}
           {viewMode === "week" && (
             <div className="space-y-4">
-              {/* 주간 이동 내비게이션 바 */}
+              {/* 주간 내비게이션 바 */}
               <div className="bg-white rounded-2xl border border-[#EBE5DC] px-5 py-3 flex items-center justify-between shadow-[0_2px_10px_-4px_rgba(45,42,38,0.04)]">
                 <button
                   onClick={() => setWeekOffset((w) => w - 1)}
@@ -574,8 +613,42 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* PC에서 2단 그리드로 배치되는 요일 카드들 (빈 공간 완벽 해소) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* [신규] 풀와이드 맞춤형 주간 성취도 대시보드 카드 */}
+              <div className="bg-white rounded-2xl border border-[#EBE5DC] p-5 shadow-[0_2px_10px_-4px_rgba(45,42,38,0.04)] flex flex-col md:flex-row items-center justify-between gap-5">
+                <div className="flex items-center gap-4 w-full md:w-auto">
+                  <div className="w-14 h-14 rounded-2xl bg-[#F7F4EE] border border-[#EBE5DC] flex flex-col items-center justify-center shrink-0">
+                    <span className="text-[10px] font-bold text-[#8C6D58] uppercase">달성</span>
+                    <span className="text-lg font-black text-[#23201D] leading-none">
+                      {weekProgressRate}%
+                    </span>
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-[#23201D]">
+                      {weekRangeLabel} 실천 통계
+                    </h3>
+                    <p className="text-xs text-[#8C827A] mt-0.5">
+                      총 {weekTotalCount}개 일정 중 {weekCompletedCount}개 완료 (남은 할 일 {weekTotalCount - weekCompletedCount}개)
+                    </p>
+                  </div>
+                </div>
+
+                {/* 우측 게이지 바 */}
+                <div className="w-full md:w-1/2 flex flex-col gap-1.5">
+                  <div className="flex justify-between text-xs font-bold">
+                    <span className="text-[#8C827A]">목표 달성도</span>
+                    <span className="text-[#8C6D58]">{weekCompletedCount} / {weekTotalCount} Complete</span>
+                  </div>
+                  <div className="w-full bg-[#EFEBE4] h-3 rounded-full overflow-hidden">
+                    <div
+                      className="bg-gradient-to-r from-[#8C6D58] via-[#59524C] to-[#2D2A26] h-full rounded-full transition-all duration-700 ease-out"
+                      style={{ width: `${weekProgressRate}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 3~4열 풀 와이드 요일 카드 그리드 */}
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
                 {weekList.map((day) => {
                   const daySchedules = filterList(
                     schedules.filter((s) => s.date === day.dateStr)
@@ -594,18 +667,17 @@ export default function HomePage() {
                   return (
                     <div
                       key={day.dateStr}
-                      className={`rounded-2xl p-4 border flex flex-col justify-between transition-all min-h-[140px] ${
+                      className={`rounded-2xl p-4 border flex flex-col justify-between transition-all min-h-[160px] ${
                         day.isToday
                           ? "bg-white border-[#8C6D58] shadow-[0_4px_16px_-4px_rgba(140,109,88,0.12)] ring-1 ring-[#8C6D58]/30"
                           : "bg-white border-[#EBE5DC] shadow-[0_2px_8px_-2px_rgba(45,42,38,0.03)]"
                       }`}
                     >
                       <div>
-                        {/* 카드 상단 요일 헤더 */}
                         <div className="flex justify-between items-center mb-2.5 pb-2 border-b border-[#F2EEE9]">
                           <button
                             onClick={() => goToAddWithDate(day.dateStr)}
-                            className="flex items-center gap-2 text-left group"
+                            className="flex items-center gap-1.5 text-left group truncate"
                           >
                             <span
                               className={`text-base font-bold group-hover:underline ${dayTitleColor}`}
@@ -624,12 +696,12 @@ export default function HomePage() {
                               {day.label}
                             </span>
                             {day.holidayName && (
-                              <span className="text-[11px] font-bold text-red-600 bg-red-50 px-1.5 py-0.5 rounded">
+                              <span className="text-[10px] font-bold text-red-600 bg-red-50 px-1.5 py-0.5 rounded truncate max-w-[80px]">
                                 {day.holidayName}
                               </span>
                             )}
                             {day.isToday && (
-                              <span className="text-[10px] font-bold uppercase bg-[#8C6D58] text-white px-1.5 py-0.5 rounded">
+                              <span className="text-[9px] font-bold uppercase bg-[#8C6D58] text-white px-1.5 py-0.5 rounded">
                                 Today
                               </span>
                             )}
@@ -637,19 +709,18 @@ export default function HomePage() {
 
                           <button
                             onClick={() => goToAddWithDate(day.dateStr)}
-                            className="text-xs font-semibold text-[#8C6D58] hover:text-[#23201D] bg-[#F7F4EE] hover:bg-[#EBE5DC] px-2 py-1 rounded-lg transition-colors"
+                            className="text-xs font-semibold text-[#8C6D58] hover:text-[#23201D] bg-[#F7F4EE] hover:bg-[#EBE5DC] px-2 py-1 rounded-lg transition-colors shrink-0"
                           >
                             + 추가
                           </button>
                         </div>
 
-                        {/* 일정 목록 */}
                         {daySchedules.length === 0 ? (
                           <div
                             onClick={() => goToAddWithDate(day.dateStr)}
-                            className="text-xs text-[#B5ADA3] py-3 cursor-pointer hover:text-[#736B63]"
+                            className="text-xs text-[#B5ADA3] py-4 cursor-pointer hover:text-[#736B63] text-center"
                           >
-                            일정 없음 (터치하여 등록)
+                            일정 없음 (클릭하여 추가)
                           </div>
                         ) : (
                           <div className="divide-y divide-[#F7F4EE] space-y-0.5">
@@ -725,7 +796,7 @@ export default function HomePage() {
             </div>
           )}
 
-          {/* ---------------- B. 선택 날짜 상세 뷰 (PC에서 좌우 2단 분할 배치) ---------------- */}
+          {/* ---------------- B. 선택 날짜 상세 뷰 ---------------- */}
           {viewMode === "day" && (
             <div className="space-y-4">
               <div className="bg-white rounded-2xl border border-[#EBE5DC] p-5 flex items-center justify-between">
@@ -752,7 +823,6 @@ export default function HomePage() {
                 </button>
               </div>
 
-              {/* PC에서 2분할로 나란히 놓이는 할 일 카드와 시간별 일정 카드 */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* 1. 할 일 체크리스트 */}
                 <div className="bg-white rounded-2xl border border-[#EBE5DC] p-5 shadow-[0_2px_8px_-2px_rgba(45,42,38,0.03)]">
@@ -905,7 +975,7 @@ export default function HomePage() {
       {/* 우측 하단 플로팅 일정 추가 버튼 */}
       <button
         onClick={() => goToAddWithDate(selectedDate || todayString)}
-        className="fixed bottom-7 right-6 bg-[#2D2A26] hover:bg-[#1E1C1A] text-[#FAF8F5] font-semibold text-base px-6 py-3.5 rounded-full shadow-[0_8px_20px_rgba(45,42,38,0.25)] flex items-center gap-2 transition-transform hover:scale-105 active:scale-95 z-30"
+        className="fixed bottom-8 right-8 bg-[#2D2A26] hover:bg-[#1E1C1A] text-[#FAF8F5] font-semibold text-base px-6 py-3.5 rounded-full shadow-[0_8px_20px_rgba(45,42,38,0.25)] flex items-center gap-2 transition-transform hover:scale-105 active:scale-95 z-30"
       >
         <span className="text-xl leading-none font-light">+</span>
         <span>일정 추가</span>
