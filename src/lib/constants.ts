@@ -5,25 +5,26 @@ export interface CategoryItem {
   dot: string;
 }
 
+// 1. 시각적으로 명확하게 구분되는 10가지 고대비 컬러 팔레트
 export const COLOR_PALETTE = [
-  { label: "블루", bg: "bg-blue-100", text: "text-blue-800", dot: "bg-blue-600" },
-  { label: "그린", bg: "bg-emerald-100", text: "text-emerald-800", dot: "bg-emerald-600" },
-  { label: "레드", bg: "bg-rose-100", text: "text-rose-800", dot: "bg-rose-600" },
-  { label: "옐로우", bg: "bg-amber-100", text: "text-amber-800", dot: "bg-amber-600" },
-  { label: "퍼플", bg: "bg-purple-100", text: "text-purple-800", dot: "bg-purple-600" },
-  { label: "민트", bg: "bg-teal-100", text: "text-teal-800", dot: "bg-teal-600" },
-  { label: "인디고", bg: "bg-indigo-100", text: "text-indigo-800", dot: "bg-indigo-600" },
-  { label: "핑크", bg: "bg-pink-100", text: "text-pink-800", dot: "bg-pink-600" },
-  { label: "오렌지", bg: "bg-orange-100", text: "text-orange-800", dot: "bg-orange-600" },
-  { label: "브라운", bg: "bg-stone-200", text: "text-stone-800", dot: "bg-stone-600" },
+  { label: "블루", bg: "bg-blue-100", text: "text-blue-900", dot: "bg-blue-600" },
+  { label: "에메랄드", bg: "bg-emerald-100", text: "text-emerald-900", dot: "bg-emerald-600" },
+  { label: "레드", bg: "bg-red-100", text: "text-red-900", dot: "bg-red-600" },
+  { label: "앰버", bg: "bg-amber-100", text: "text-amber-900", dot: "bg-amber-500" },
+  { label: "퍼플", bg: "bg-purple-100", text: "text-purple-900", dot: "bg-purple-600" },
+  { label: "시안(하늘)", bg: "bg-cyan-100", text: "text-cyan-900", dot: "bg-cyan-500" },
+  { label: "핑크", bg: "bg-pink-100", text: "text-pink-900", dot: "bg-pink-500" },
+  { label: "오렌지", bg: "bg-orange-100", text: "text-orange-900", dot: "bg-orange-500" },
+  { label: "라임(연두)", bg: "bg-lime-100", text: "text-lime-900", dot: "bg-lime-600" },
+  { label: "슬레이트(먹색)", bg: "bg-slate-200", text: "text-slate-900", dot: "bg-slate-700" },
 ];
 
 export const DEFAULT_CATEGORIES: CategoryItem[] = [
-  { name: "업무", bg: "bg-blue-100", text: "text-blue-800", dot: "bg-blue-600" },
-  { name: "개인", bg: "bg-emerald-100", text: "text-emerald-800", dot: "bg-emerald-600" },
-  { name: "중요", bg: "bg-rose-100", text: "text-rose-800", dot: "bg-rose-600" },
-  { name: "공부", bg: "bg-amber-100", text: "text-amber-800", dot: "bg-amber-600" },
-  { name: "운동", bg: "bg-purple-100", text: "text-purple-800", dot: "bg-purple-600" },
+  { name: "업무", bg: "bg-blue-100", text: "text-blue-900", dot: "bg-blue-600" },
+  { name: "개인", bg: "bg-emerald-100", text: "text-emerald-900", dot: "bg-emerald-600" },
+  { name: "중요", bg: "bg-red-100", text: "text-red-900", dot: "bg-red-600" },
+  { name: "공부", bg: "bg-amber-100", text: "text-amber-900", dot: "bg-amber-500" },
+  { name: "운동", bg: "bg-purple-100", text: "text-purple-900", dot: "bg-purple-600" },
 ];
 
 export const STORAGE_KEY = "my_scheduler_categories_v2";
