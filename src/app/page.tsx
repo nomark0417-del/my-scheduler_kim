@@ -41,14 +41,14 @@ export default function HomePage() {
   const [viewMode, setViewMode] = useState<"week" | "day">("week");
   const [hideCompleted, setHideCompleted] = useState(false);
 
-  // [신규] 글자 크기 조절 상태: 'normal'(보통) | 'large'(크게) | 'xl'(아주 크게)
+  // 그리드 & 캘린더 글자 크기 조절 상태: 'normal'(보통) | 'large'(크게) | 'xl'(아주 크게)
   const [fontSizeMode, setFontSizeMode] = useState<"normal" | "large" | "xl">("normal");
 
   const [todayString, setTodayString] = useState("");
   const [selectedDate, setSelectedDate] = useState("");
   const [weekOffset, setWeekOffset] = useState(0);
 
-  // [신규] 주간 핵심 메모 3분할 상태
+  // 3분할 주간 핵심 메모
   const [memoGoal, setMemoGoal] = useState("");
   const [memoTask, setMemoTask] = useState("");
   const [memoReview, setMemoReview] = useState("");
@@ -107,8 +107,7 @@ export default function HomePage() {
       setQuickCategory(loadedCats[0].name);
     }
 
-    // 저장된 글자 크기 불러오기
-    const savedFontSize = localStorage.getItem("my_scheduler_font_size") as
+    const savedFontSize = localStorage.getItem("my_scheduler_grid_font_size") as
       | "normal"
       | "large"
       | "xl"
@@ -120,10 +119,9 @@ export default function HomePage() {
     fetchSchedules();
   }, []);
 
-  // 글자 크기 변경 및 로컬 저장
   const handleFontSizeChange = (mode: "normal" | "large" | "xl") => {
     setFontSizeMode(mode);
-    localStorage.setItem("my_scheduler_font_size", mode);
+    localStorage.setItem("my_scheduler_grid_font_size", mode);
   };
 
   const handleCalendarDateClick = (dateStr: string) => {
@@ -309,7 +307,7 @@ export default function HomePage() {
       week.push({
         dateStr,
         label: `${mm}.${dd}`,
-        dayNumStr: `${dd}`, // 큰 날짜 표시용
+        dayNumStr: `${dd}`,
         monthStr: `${mm}`,
         dayName: weekDays[i],
         dayIdx: i,
@@ -325,7 +323,6 @@ export default function HomePage() {
   const weekRangeLabel =
     weekList.length === 7 ? `${weekList[0].label} ~ ${weekList[6].label}` : "";
 
-  // [신규] 3분할 주간 메모 로딩
   useEffect(() => {
     if (weekRangeLabel) {
       setMemoGoal(localStorage.getItem(`weekly_memo_goal_${weekRangeLabel}`) || "");
@@ -377,20 +374,49 @@ export default function HomePage() {
     );
   };
 
-  // 글자 크기에 따른 클래스 매핑
-  const textClass = {
-    title:
+  // 캘린더 및 그리드 UI 전용 글자 크기 매핑 (일정 내용은 딱 보기 좋은 크기로 고정)
+  const gridUIClass = {
+    // 요일 카드 안의 대형 날짜 숫자
+    dayNum:
+      fontSizeMode === "xl"
+        ? "text-4xl font-black"
+        : fontSizeMode === "large"
+        ? "text-3xl font-black"
+        : "text-2xl font-black",
+    // 요일 이름 (월요일, 화요일 ...)
+    dayTitle:
       fontSizeMode === "xl"
         ? "text-lg font-bold"
         : fontSizeMode === "large"
-        ? "text-base font-semibold"
-        : "text-sm font-medium",
-    time:
+        ? "text-base font-bold"
+        : "text-sm font-bold",
+    // 캘린더 날짜 숫자
+    calNum:
       fontSizeMode === "xl"
-        ? "text-xs font-black px-2 py-1"
+        ? "text-base font-bold"
         : fontSizeMode === "large"
-        ? "text-[11px] font-bold px-1.5 py-0.5"
-        : "text-[10px] font-bold px-1.5 py-0.5",
+        ? "text-sm font-semibold"
+        : "text-xs font-medium",
+    // 캘린더 요일 헤더 (월~일)
+    calHeader:
+      fontSizeMode === "xl"
+        ? "text-sm font-bold"
+        : fontSizeMode === "large"
+        ? "text-xs font-bold"
+        : "text-[11px] font-semibold",
+    // 메모장 및 부제목 글씨
+    memoLabel:
+      fontSizeMode === "xl"
+        ? "text-sm font-bold"
+        : fontSizeMode === "large"
+        ? "text-xs font-bold"
+        : "text-[11px] font-bold",
+    memoText:
+      fontSizeMode === "xl"
+        ? "text-sm font-medium"
+        : fontSizeMode === "large"
+        ? "text-xs font-medium"
+        : "text-xs",
   };
 
   return (
@@ -409,40 +435,43 @@ export default function HomePage() {
           </div>
 
           <div className="flex items-center gap-2.5 sm:gap-4">
-            {/* [신규] 글자 크기 조절 컨트롤 버튼 */}
-            <div className="flex items-center bg-[#EFEBE4] p-0.5 rounded-lg border border-[#DDD6CC]">
+            {/* 그리드 & 캘린더 전용 글자 크기 조절 버튼 */}
+            <div className="flex items-center gap-1.5 bg-[#EFEBE4] px-2 py-1 rounded-xl border border-[#DDD6CC]">
+              <span className="text-[11px] font-bold text-[#736B63] hidden md:inline mr-1">
+                달력·그리드 크기:
+              </span>
               <button
                 onClick={() => handleFontSizeChange("normal")}
-                className={`px-2 py-1 text-xs font-semibold rounded-md transition-all ${
+                className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all ${
                   fontSizeMode === "normal"
                     ? "bg-white text-[#23201D] shadow-sm font-bold"
                     : "text-[#736B63] hover:text-[#23201D]"
                 }`}
-                title="글자 크기: 보통"
+                title="보통 크기"
               >
-                가
+                보통
               </button>
               <button
                 onClick={() => handleFontSizeChange("large")}
-                className={`px-2 py-1 text-xs font-semibold rounded-md transition-all ${
+                className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all ${
                   fontSizeMode === "large"
-                    ? "bg-white text-[#23201D] shadow-sm font-bold text-sm"
+                    ? "bg-white text-[#23201D] shadow-sm font-bold"
                     : "text-[#736B63] hover:text-[#23201D]"
                 }`}
-                title="글자 크기: 크게"
+                title="크게"
               >
-                가+
+                크게
               </button>
               <button
                 onClick={() => handleFontSizeChange("xl")}
-                className={`px-2 py-1 text-xs font-semibold rounded-md transition-all ${
+                className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all ${
                   fontSizeMode === "xl"
-                    ? "bg-white text-[#23201D] shadow-sm font-black text-base"
+                    ? "bg-white text-[#23201D] shadow-sm font-black"
                     : "text-[#736B63] hover:text-[#23201D]"
                 }`}
-                title="글자 크기: 아주 크게"
+                title="아주 크게"
               >
-                가++
+                아주 크게
               </button>
             </div>
 
@@ -478,12 +507,20 @@ export default function HomePage() {
       {/* 2. 메인 컨테이너 */}
       <div className="w-full px-4 sm:px-6 lg:px-8 mt-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         
-        {/* ==================== [좌측 사이드바] ==================== */}
+        {/* ==================== [좌측 사이드바: 달력 크기 조절 연동] ==================== */}
         <aside className="lg:col-span-4 xl:col-span-3 space-y-4 lg:sticky lg:top-24">
           {/* 달력 */}
           <div className="bg-white rounded-2xl border border-[#EBE5DC] p-4 sm:p-5 shadow-[0_2px_12px_-4px_rgba(45,42,38,0.04)]">
             <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-[#F2EEE9]">
-              <h2 className="text-base sm:text-lg font-bold text-[#23201D]">
+              <h2
+                className={`font-bold text-[#23201D] transition-all ${
+                  fontSizeMode === "xl"
+                    ? "text-xl"
+                    : fontSizeMode === "large"
+                    ? "text-lg"
+                    : "text-base"
+                }`}
+              >
                 {calYear}년 {calMonth}월
               </h2>
               <div className="flex items-center gap-1">
@@ -513,7 +550,8 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-7 text-center text-xs font-bold mb-2">
+            {/* 달력 요일 헤더 크기 조절 연동 */}
+            <div className={`grid grid-cols-7 text-center mb-2 font-bold ${gridUIClass.calHeader}`}>
               <div className="text-[#736B63]">월</div>
               <div className="text-[#736B63]">화</div>
               <div className="text-[#736B63]">수</div>
@@ -523,10 +561,11 @@ export default function HomePage() {
               <div className="text-red-600">일</div>
             </div>
 
+            {/* 달력 날짜 그리드 크기 조절 연동 */}
             <div className="grid grid-cols-7 gap-1">
               {calendarCells.map((cell, idx) => {
                 if (!cell.dateStr) {
-                  return <div key={`empty-${idx}`} className="h-11" />;
+                  return <div key={`empty-${idx}`} className="h-12" />;
                 }
 
                 const dayActiveItems = schedules.filter(
@@ -551,7 +590,7 @@ export default function HomePage() {
                   <button
                     key={cell.dateStr}
                     onClick={() => handleCalendarDateClick(cell.dateStr)}
-                    className={`h-11 rounded-xl flex flex-col items-center justify-start pt-1 relative transition-all ${
+                    className={`h-12 rounded-xl flex flex-col items-center justify-start pt-1 relative transition-all ${
                       isSelected
                         ? "bg-[#2D2A26] text-white font-bold shadow-sm"
                         : isToday
@@ -559,15 +598,15 @@ export default function HomePage() {
                         : "hover:bg-[#F7F4EE]"
                     }`}
                   >
-                    <span className={`text-xs leading-none ${dateTextColor}`}>
+                    <span className={`leading-none ${gridUIClass.calNum} ${dateTextColor}`}>
                       {cell.dayNum}
                     </span>
 
                     {cell.holidayName && (
                       <span
-                        className={`text-[8px] leading-tight mt-0.5 truncate max-w-full px-0.5 ${
-                          isSelected ? "text-red-200" : "text-red-500 font-medium"
-                        }`}
+                        className={`leading-tight mt-0.5 truncate max-w-full px-0.5 font-medium ${
+                          fontSizeMode === "xl" ? "text-[10px]" : "text-[8px]"
+                        } ${isSelected ? "text-red-200" : "text-red-500"}`}
                       >
                         {cell.holidayName.slice(0, 3)}
                       </span>
@@ -607,7 +646,7 @@ export default function HomePage() {
 
             <div className="mt-3 pt-2.5 border-t border-[#F2EEE9] flex items-center justify-between">
               <div className="text-xs text-[#8C827A] truncate">
-                선택: <strong className="text-[#23201D]">{selectedDate}</strong>
+                선택일: <strong className="text-[#23201D]">{selectedDate}</strong>
                 {selectedHoliday && (
                   <span className="ml-1 text-red-600 font-bold">
                     ({selectedHoliday})
@@ -626,10 +665,14 @@ export default function HomePage() {
           {/* 주간 달성률 */}
           <div className="bg-white rounded-2xl border border-[#EBE5DC] p-4 sm:p-5 shadow-[0_2px_12px_-4px_rgba(45,42,38,0.04)]">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold text-[#8C6D58] uppercase tracking-wider">
+              <span className={`font-bold text-[#8C6D58] uppercase tracking-wider ${gridUIClass.memoLabel}`}>
                 주간 실천 달성률
               </span>
-              <span className="text-base font-extrabold text-[#23201D]">
+              <span
+                className={`font-black text-[#23201D] ${
+                  fontSizeMode === "xl" ? "text-xl" : "text-base"
+                }`}
+              >
                 {weekProgressRate}%
               </span>
             </div>
@@ -641,7 +684,7 @@ export default function HomePage() {
               />
             </div>
 
-            <div className="flex justify-between text-[11px] text-[#8C827A]">
+            <div className="flex justify-between text-xs text-[#8C827A]">
               <span>
                 완료 <strong className="text-[#23201D]">{weekCompletedCount}</strong>건
               </span>
@@ -656,7 +699,7 @@ export default function HomePage() {
             <div className="flex items-center justify-between pb-2 mb-3 border-b border-[#F2EEE9]">
               <div className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-[#8C6D58]" />
-                <span className="text-xs font-bold text-[#23201D] uppercase tracking-wider">
+                <span className={`font-bold text-[#23201D] uppercase tracking-wider ${gridUIClass.memoLabel}`}>
                   빠른 일정 등록
                 </span>
               </div>
@@ -719,7 +762,7 @@ export default function HomePage() {
           </div>
         </aside>
 
-        {/* ==================== [우측 메인 섹션] ==================== */}
+        {/* ==================== [우측 메인 섹션: 그리드 타이포그래피 크기 조절 연동] ==================== */}
         <section className="lg:col-span-8 xl:col-span-9 space-y-4">
           <div className="flex bg-[#EFEBE4] p-1 rounded-xl">
             <button
@@ -764,7 +807,15 @@ export default function HomePage() {
                       ? `${weekOffset}주 후`
                       : `${Math.abs(weekOffset)}주 전`}
                   </span>
-                  <span className="text-base font-bold text-[#23201D]">
+                  <span
+                    className={`font-bold text-[#23201D] ${
+                      fontSizeMode === "xl"
+                        ? "text-lg"
+                        : fontSizeMode === "large"
+                        ? "text-base"
+                        : "text-sm sm:text-base"
+                    }`}
+                  >
                     {weekRangeLabel}
                   </span>
                 </div>
@@ -787,12 +838,12 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* [신규] 3분할 주간 핵심 메모 그리드 (목표 / 중점 업무 / 주간 회고) */}
+              {/* 3분할 주간 핵심 메모 그리드 (라벨 및 인풋 글자 크기 연동) */}
               <div className="bg-white rounded-2xl border border-[#EBE5DC] p-4 sm:p-5 shadow-[0_2px_10px_-4px_rgba(45,42,38,0.04)]">
                 <div className="flex items-center justify-between pb-2 mb-3 border-b border-[#F2EEE9]">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-[#8C6D58]" />
-                    <h3 className="text-sm font-bold text-[#23201D]">
+                    <h3 className={`font-bold text-[#23201D] ${gridUIClass.dayTitle}`}>
                       {weekRangeLabel} 주간 핵심 플랜 & 회고 (3분할 메모)
                     </h3>
                   </div>
@@ -802,9 +853,8 @@ export default function HomePage() {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  {/* 1. 주간 핵심 목표 */}
                   <div className="bg-[#FBF9F5] p-3 rounded-xl border border-[#EBE5DC] flex flex-col">
-                    <span className="text-xs font-bold text-[#8C6D58] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                    <span className={`font-bold text-[#8C6D58] uppercase tracking-wider mb-1.5 flex items-center gap-1.5 ${gridUIClass.memoLabel}`}>
                       <span className="w-1.5 h-1.5 rounded-full bg-[#8C6D58]" />
                       ① 이번 주 핵심 목표
                     </span>
@@ -813,13 +863,12 @@ export default function HomePage() {
                       onChange={(e) => handleGoalChange(e.target.value)}
                       placeholder="이번 주 반드시 완수할 핵심 목표 1~2가지..."
                       rows={3}
-                      className="w-full text-xs sm:text-sm bg-transparent focus:bg-white p-2 rounded-lg border border-transparent focus:border-[#DDD6CC] focus:outline-none placeholder:text-[#A8A196] resize-none leading-relaxed flex-1"
+                      className={`w-full bg-transparent focus:bg-white p-2 rounded-lg border border-transparent focus:border-[#DDD6CC] focus:outline-none placeholder:text-[#A8A196] resize-none leading-relaxed flex-1 ${gridUIClass.memoText}`}
                     />
                   </div>
 
-                  {/* 2. 중점 추진 업무 */}
                   <div className="bg-[#FBF9F5] p-3 rounded-xl border border-[#EBE5DC] flex flex-col">
-                    <span className="text-xs font-bold text-[#59524C] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                    <span className={`font-bold text-[#59524C] uppercase tracking-wider mb-1.5 flex items-center gap-1.5 ${gridUIClass.memoLabel}`}>
                       <span className="w-1.5 h-1.5 rounded-full bg-[#59524C]" />
                       ② 중점 추진 업무 / To-Do
                     </span>
@@ -828,13 +877,12 @@ export default function HomePage() {
                       onChange={(e) => handleTaskChange(e.target.value)}
                       placeholder="우선순위가 높은 세부 실천 항목들을 메모하세요..."
                       rows={3}
-                      className="w-full text-xs sm:text-sm bg-transparent focus:bg-white p-2 rounded-lg border border-transparent focus:border-[#DDD6CC] focus:outline-none placeholder:text-[#A8A196] resize-none leading-relaxed flex-1"
+                      className={`w-full bg-transparent focus:bg-white p-2 rounded-lg border border-transparent focus:border-[#DDD6CC] focus:outline-none placeholder:text-[#A8A196] resize-none leading-relaxed flex-1 ${gridUIClass.memoText}`}
                     />
                   </div>
 
-                  {/* 3. 주간 메모 & 회고 */}
                   <div className="bg-[#FBF9F5] p-3 rounded-xl border border-[#EBE5DC] flex flex-col">
-                    <span className="text-xs font-bold text-[#736B63] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                    <span className={`font-bold text-[#736B63] uppercase tracking-wider mb-1.5 flex items-center gap-1.5 ${gridUIClass.memoLabel}`}>
                       <span className="w-1.5 h-1.5 rounded-full bg-[#736B63]" />
                       ③ 주간 회고 & 주의사항
                     </span>
@@ -843,7 +891,7 @@ export default function HomePage() {
                       onChange={(e) => handleReviewChange(e.target.value)}
                       placeholder="한 주의 피드백, 개선점, 아이디어를 적어보세요..."
                       rows={3}
-                      className="w-full text-xs sm:text-sm bg-transparent focus:bg-white p-2 rounded-lg border border-transparent focus:border-[#DDD6CC] focus:outline-none placeholder:text-[#A8A196] resize-none leading-relaxed flex-1"
+                      className={`w-full bg-transparent focus:bg-white p-2 rounded-lg border border-transparent focus:border-[#DDD6CC] focus:outline-none placeholder:text-[#A8A196] resize-none leading-relaxed flex-1 ${gridUIClass.memoText}`}
                     />
                   </div>
                 </div>
@@ -852,14 +900,14 @@ export default function HomePage() {
               {/* 주간 카드 그리드 (2열) */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 
-                {/* 1번: SUM 주간 카테고리 집계표 */}
+                {/* 1번: SUM 주간 카테고리 집계표 (텍스트 크기 연동) */}
                 <div className="rounded-2xl p-4 sm:p-5 border border-[#E5DEC9] bg-[#F7F4EE] shadow-[0_2px_8px_-2px_rgba(45,42,38,0.03)] border-t-[3px] border-t-red-500 flex flex-col justify-between h-[235px] overflow-hidden">
                   <div className="flex items-center justify-between pb-2.5 border-b border-[#E8E1D5] shrink-0">
                     <div className="flex items-center gap-2">
                       <span className="bg-[#2D2A26] text-white text-[10px] font-black px-1.5 py-0.5 rounded tracking-wider leading-none">
                         SUM
                       </span>
-                      <h4 className="text-sm font-bold text-[#23201D] tracking-tight">
+                      <h4 className={`font-bold text-[#23201D] tracking-tight ${gridUIClass.dayTitle}`}>
                         주간 카테고리 집계
                       </h4>
                     </div>
@@ -881,11 +929,19 @@ export default function HomePage() {
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <span className={`w-3 h-3 rounded-sm ${cat.dot} shrink-0`} />
-                            <span className="text-xs sm:text-sm font-bold text-[#2D2A26] truncate">
+                            <span
+                              className={`font-bold text-[#23201D] truncate ${
+                                fontSizeMode === "xl" ? "text-base" : "text-xs sm:text-sm"
+                              }`}
+                            >
                               {cat.name}
                             </span>
                           </div>
-                          <span className="text-xs sm:text-sm font-extrabold text-[#23201D] shrink-0 ml-1">
+                          <span
+                            className={`font-black text-[#23201D] shrink-0 ml-1 ${
+                              fontSizeMode === "xl" ? "text-base" : "text-xs sm:text-sm"
+                            }`}
+                          >
                             {count}
                             <span className="text-[11px] font-medium text-[#8C827A] ml-0.5">건</span>
                           </span>
@@ -934,7 +990,7 @@ export default function HomePage() {
                           : "bg-white border-[#EBE5DC] shadow-[0_2px_8px_-2px_rgba(45,42,38,0.03)]"
                       }`}
                     >
-                      {/* [상단 모서리 카테고리 컬러 바] */}
+                      {/* 상단 모서리 카테고리 컬러 바 */}
                       <div className="h-1.5 w-full flex shrink-0">
                         {dayCategoryNames.length === 0 ? (
                           <div className="w-full bg-[#EBE5DC]" />
@@ -954,28 +1010,29 @@ export default function HomePage() {
 
                       <div className="p-4 flex-1 flex flex-col justify-between overflow-hidden">
                         <div>
-                          {/* [수정] 대형 볼드 날짜 숫자 및 헤더 */}
+                          {/* 요일 헤더: 대형 볼드 날짜 숫자 및 요일 텍스트 크기 조절 연동 */}
                           <div className="flex justify-between items-center pb-2.5 border-b border-[#F2EEE9] shrink-0">
                             <button
                               onClick={() => goToAddWithDate(day.dateStr)}
                               className="flex items-center gap-2.5 text-left group truncate"
                               title="이 날짜에 새 일정 추가"
                             >
-                              {/* 큼직하고 굵은 날짜 숫자 */}
+                              {/* [크기 조절 연동] 대형 볼드 날짜 숫자 */}
                               <span
-                                className={`text-2xl font-black tracking-tight leading-none ${dayNumColor}`}
+                                className={`tracking-tight leading-none transition-all ${gridUIClass.dayNum} ${dayNumColor}`}
                               >
                                 {day.dayNumStr}
                               </span>
 
                               <div className="flex flex-col">
                                 <div className="flex items-center gap-1.5">
+                                  {/* [크기 조절 연동] 요일 이름 */}
                                   <span
-                                    className={`text-sm font-bold group-hover:underline ${dayTitleColor}`}
+                                    className={`group-hover:underline transition-all ${gridUIClass.dayTitle} ${dayTitleColor}`}
                                   >
                                     {day.dayName}요일
                                   </span>
-                                  <span className="text-[11px] font-medium text-[#8C827A]">
+                                  <span className="text-xs font-medium text-[#8C827A]">
                                     ({day.monthStr}월)
                                   </span>
                                 </div>
@@ -1007,7 +1064,7 @@ export default function HomePage() {
                             </button>
                           </div>
 
-                          {/* 일정 목록 */}
+                          {/* 일정 목록 (일정 텍스트 크기는 딱 알맞게 고정) */}
                           <div className="overflow-y-auto pr-1 my-1 max-h-[115px]">
                             {daySchedules.length === 0 ? (
                               <div
@@ -1044,9 +1101,7 @@ export default function HomePage() {
                                         title="터치하여 일정 수정"
                                       >
                                         {item.start_time ? (
-                                          <span
-                                            className={`font-bold text-[#8C6D58] bg-[#F7F2EC] rounded shrink-0 ${textClass.time}`}
-                                          >
+                                          <span className="text-[11px] font-bold text-[#8C6D58] bg-[#F7F2EC] px-1.5 py-0.5 rounded shrink-0">
                                             {item.start_time}
                                           </span>
                                         ) : (
@@ -1056,9 +1111,9 @@ export default function HomePage() {
                                         )}
                                         {renderCategoryBadge(item.category)}
 
-                                        {/* 조절된 글자 크기가 적용된 제목 */}
+                                        {/* 일정 제목 글자 크기는 가장 가독성 높은 text-sm~base로 고정 */}
                                         <span
-                                          className={`truncate ${textClass.title} ${
+                                          className={`text-sm font-medium truncate ${
                                             item.is_completed
                                               ? "line-through text-[#A39B91]"
                                               : "text-[#23201D]"
@@ -1176,7 +1231,7 @@ export default function HomePage() {
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 {renderCategoryBadge(item.category)}
                                 <span
-                                  className={`truncate ${textClass.title} ${
+                                  className={`text-sm font-medium ${
                                     item.is_completed
                                       ? "line-through text-[#A39B91]"
                                       : "text-[#23201D]"
@@ -1243,14 +1298,12 @@ export default function HomePage() {
                               className="cursor-pointer hover:opacity-80 transition-opacity flex-1 min-w-0"
                             >
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <span
-                                  className={`font-bold text-[#8C6D58] bg-[#F7F2EC] rounded ${textClass.time}`}
-                                >
+                                <span className="text-[11px] font-bold text-[#8C6D58] bg-[#F7F2EC] px-1.5 py-0.5 rounded">
                                   {item.start_time}
                                 </span>
                                 {renderCategoryBadge(item.category)}
                                 <span
-                                  className={`truncate ${textClass.title} ${
+                                  className={`text-sm font-medium ${
                                     item.is_completed
                                       ? "line-through text-[#A39B91]"
                                       : "text-[#23201D]"
