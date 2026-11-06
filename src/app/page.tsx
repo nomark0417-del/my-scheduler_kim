@@ -130,7 +130,6 @@ export default function HomePage() {
     router.push(`/new?date=${dateStr}`);
   };
 
-  // 일정 터치 시 수정 페이지로 이동
   const goToEditSchedule = (id: string) => {
     router.push(`/new?editId=${id}`);
   };
@@ -335,7 +334,10 @@ export default function HomePage() {
                 return <div key={`empty-${idx}`} className="h-14" />;
               }
 
-              const dayItems = schedules.filter((s) => s.date === cell.dateStr);
+              // 핵심 수정: 완료 숨기기 필터가 적용된 유효 일정만 점(Dot)으로 표시
+              const dayItems = filterList(
+                schedules.filter((s) => s.date === cell.dateStr)
+              );
               const isToday = cell.dateStr === todayString;
               const isSelected = cell.dateStr === selectedDate;
               const isSundayOrHoliday =
@@ -384,6 +386,7 @@ export default function HomePage() {
                     </span>
                   )}
 
+                  {/* 일정이 없거나 모두 완료되어 숨겨진 경우 점이 표시되지 않음 */}
                   {dayItems.length > 0 && (
                     <div className="flex items-center gap-0.5 mt-auto mb-1.5">
                       {dayItems.slice(0, 3).map((ev) => {
@@ -581,7 +584,6 @@ export default function HomePage() {
                               key={item.id}
                               className="flex items-center justify-between py-2.5 group"
                             >
-                              {/* 글씨 영역 터치 시 바로 수정 페이지로 이동 */}
                               <div className="flex items-center gap-2.5 flex-1 min-w-0">
                                 <input
                                   type="checkbox"
