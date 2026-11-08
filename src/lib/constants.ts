@@ -22,13 +22,40 @@ export const COLOR_PALETTE = [
 export const DEFAULT_CATEGORIES: CategoryItem[] = [
   { name: "업무", bg: "bg-blue-100", text: "text-blue-900", dot: "bg-blue-600" },
   { name: "개인", bg: "bg-emerald-100", text: "text-emerald-900", dot: "bg-emerald-600" },
-  { name: "중요", bg: "bg-red-100", text: "text-red-900", dot: "bg-red-600" },
-  { name: "공부", bg: "bg-amber-100", text: "text-amber-900", dot: "bg-amber-500" },
-  { name: "운동", bg: "bg-purple-100", text: "text-purple-900", dot: "bg-purple-600" },
+  { name: "긴급", bg: "bg-red-100", text: "text-red-900", dot: "bg-red-600" },
+  { name: "제출", bg: "bg-amber-100", text: "text-amber-900", dot: "bg-amber-500" },
 ];
 
-export const STORAGE_KEY = "my_scheduler_categories_v2";
-export const CATEGORIES_STORAGE_KEY = "my_scheduler_categories_v2";
+export const STORAGE_KEY = "my_scheduler_categories_v3";
+export const CATEGORIES_STORAGE_KEY = "my_scheduler_categories_v3";
+
+export const IMPORTANT_STORAGE_KEY = "my_scheduler_important_items";
+
+export function getLocalImportantMap(): Record<string, boolean> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(IMPORTANT_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch (e) {
+    console.error(e);
+    return {};
+  }
+}
+
+export function setLocalImportant(id: string, isImportant: boolean) {
+  if (typeof window === "undefined") return;
+  try {
+    const map = getLocalImportantMap();
+    if (isImportant) {
+      map[id] = true;
+    } else {
+      delete map[id];
+    }
+    localStorage.setItem(IMPORTANT_STORAGE_KEY, JSON.stringify(map));
+  } catch (e) {
+    console.error(e);
+  }
+}
 
 export function loadStoredCategories(): CategoryItem[] {
   if (typeof window === "undefined") return DEFAULT_CATEGORIES;

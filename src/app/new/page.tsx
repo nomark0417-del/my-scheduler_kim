@@ -11,6 +11,8 @@ import {
   STORAGE_KEY,
   loadStoredCategories,
   CategoryItem,
+  getLocalImportantMap,
+  setLocalImportant,
 } from "@/lib/constants";
 
 export default function NewSchedulePage() {
@@ -29,6 +31,7 @@ export default function NewSchedulePage() {
 
   const [hasTime, setHasTime] = useState(false);
   const [startTime, setStartTime] = useState("09:00");
+  const [isImportant, setIsImportant] = useState(false);
   const [memo, setMemo] = useState("");
   const [loading, setLoading] = useState(false);
   const [fetchingData, setFetchingData] = useState(false);
@@ -58,6 +61,8 @@ export default function NewSchedulePage() {
           setTitle(data.title || "");
           setDate(data.date || "");
           setCategory(data.category || (loaded[0]?.name ?? "업무"));
+          const impMap = getLocalImportantMap();
+          setIsImportant(data.is_important ?? Boolean(impMap[paramEditId]));
           if (data.start_time) {
             setHasTime(true);
             setStartTime(data.start_time);
@@ -79,6 +84,7 @@ export default function NewSchedulePage() {
       setEditId(null);
       setTitle("");
       setMemo("");
+      setIsImportant(false);
       setHasTime(false);
       setStartTime("09:00");
       setEditingOriginalName(null);
@@ -238,36 +244,82 @@ export default function NewSchedulePage() {
         category,
         start_time: hasTime ? startTime : null,
         memo: memo.trim() ? memo.trim() : null,
+        is_important: isImportant,
       };
 
       if (editId) {
-        const { error } = await supabase
+        let { error } = await supabase
           .from("schedules")
           .update(payload)
           .eq("id", editId)
           .eq("user_id", user.id);
 
+        if (error && error.message?.includes("is_important")) {
+          const fallbackPayload = {
+            title: title.trim(),
+            date,
+            category,
+            start_time: hasTime ? startTime : null,
+            memo: memo.trim() ? memo.trim() : null,
+          };
+          const retry = await supabase
+            .from("schedules")
+            .update(fallbackPayload)
+            .eq("id", editId)
+            .eq("user_id", user.id);
+          error = retry.error;
+        }
+
         if (error) {
           alert("수정 실패: " + error.message);
         } else {
+          setLocalImportant(editId, isImportant);
           setTitle("");
           setMemo("");
+          setIsImportant(false);
           setHasTime(false);
           router.push("/");
           router.refresh();
         }
       } else {
-        const { error } = await supabase.from("schedules").insert({
-          user_id: user.id,
-          ...payload,
-          is_completed: false,
-        });
+        let { data: inserted, error } = await supabase
+          .from("schedules")
+          .insert({
+            user_id: user.id,
+            ...payload,
+            is_completed: false,
+          })
+          .select();
+
+        if (error && error.message?.includes("is_important")) {
+          const fallbackPayload = {
+            title: title.trim(),
+            date,
+            category,
+            start_time: hasTime ? startTime : null,
+            memo: memo.trim() ? memo.trim() : null,
+          };
+          const retry = await supabase
+            .from("schedules")
+            .insert({
+              user_id: user.id,
+              ...fallbackPayload,
+              is_completed: false,
+            })
+            .select();
+          inserted = retry.data;
+          error = retry.error;
+        }
 
         if (error) {
           alert("등록 실패: " + error.message);
         } else {
+          if (inserted && inserted[0]?.id) {
+            setLocalImportant(inserted[0].id, isImportant);
+          }
           setTitle("");
           setMemo("");
+          setIsImportant(false);
           setHasTime(false);
           router.push("/");
           router.refresh();
@@ -440,6 +492,53 @@ export default function NewSchedulePage() {
                   {editingOriginalName ? "변경 저장" : "카테고리 추가"}
                 </button>
               </div>
+            </div>
+          </div>
+
+          {/* 중요 일정 지정 */}
+          <div
+            className={`p-4 rounded-2xl border transition-all cursor-pointer ${
+              isImportant
+                ? "bg-red-50/70 border-red-300 ring-1 ring-red-300/50"
+                : "bg-[#F7F4EE] border-[#EBE5DC]"
+            }`}
+            onClick={() => setIsImportant(!isImportant)}
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span
+                  className={`inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-md transition-colors ${
+                    isImportant
+                      ? "bg-red-100 text-red-700 border border-red-300"
+                      : "bg-[#EAE4DC] text-[#736B63]"
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      isImportant ? "bg-red-600" : "bg-[#A39B91]"
+                    }`}
+                  />
+                  중요
+                </span>
+                <div>
+                  <span className="text-sm font-bold text-[#403B35] block">
+                    중요 일정으로 지정
+                  </span>
+                  <span className="text-xs text-[#8C827A]">
+                    체크 시 요일 그리드에서 카테고리 앞에 붉은색 &apos;중요&apos; 배지가 표시됩니다.
+                  </span>
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                id="isImportant"
+                checked={isImportant}
+                onChange={(e) => {
+                  e.stopPropagation();
+                  setIsImportant(e.target.checked);
+                }}
+                className="w-4 h-4 rounded accent-red-600 cursor-pointer"
+              />
             </div>
           </div>
 

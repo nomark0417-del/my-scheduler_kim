@@ -10,6 +10,8 @@ import {
   getKoreanHolidayName,
   loadStoredCategories,
   CategoryItem,
+  getLocalImportantMap,
+  setLocalImportant,
 } from "@/lib/constants";
 
 interface Schedule {
@@ -21,6 +23,7 @@ interface Schedule {
   start_time?: string | null;
   memo?: string | null;
   is_completed: boolean;
+  is_important?: boolean;
 }
 
 function toDateStr(d: Date): string {
@@ -58,6 +61,7 @@ export default function HomePage() {
   const [quickTitle, setQuickTitle] = useState("");
   const [quickTime, setQuickTime] = useState("");
   const [quickCategory, setQuickCategory] = useState("업무");
+  const [quickIsImportant, setQuickIsImportant] = useState(false);
   const [quickLoading, setQuickLoading] = useState(false);
 
   const [calYear, setCalYear] = useState(2026);
@@ -85,7 +89,12 @@ export default function HomePage() {
         .order("start_time", { ascending: true });
 
       if (!error && data) {
-        setSchedules(data);
+        const impMap = getLocalImportantMap();
+        const formatted = data.map((item) => ({
+          ...item,
+          is_important: item.is_important ?? Boolean(impMap[item.id]),
+        }));
+        setSchedules(formatted);
       }
     } finally {
       setLoading(false);
@@ -171,6 +180,7 @@ export default function HomePage() {
     if (!confirm(`'${title}' 일정을 삭제하시겠습니까?`)) return;
 
     setSchedules((prev) => prev.filter((item) => item.id !== id));
+    setLocalImportant(id, false);
 
     const { error } = await supabase.from("schedules").delete().eq("id", id);
     if (error) {
@@ -212,20 +222,47 @@ export default function HomePage() {
 
     setQuickLoading(true);
     try {
-      const { error } = await supabase.from("schedules").insert({
+      const payload = {
         user_id: user.id,
         title: quickTitle.trim(),
         date: quickDate,
         category: quickCategory,
         start_time: quickTime.trim() ? quickTime : null,
         is_completed: false,
-      });
+        is_important: quickIsImportant,
+      };
+
+      let { data: inserted, error } = await supabase
+        .from("schedules")
+        .insert(payload)
+        .select();
+
+      if (error && error.message?.includes("is_important")) {
+        const fallbackPayload = {
+          user_id: user.id,
+          title: quickTitle.trim(),
+          date: quickDate,
+          category: quickCategory,
+          start_time: quickTime.trim() ? quickTime : null,
+          is_completed: false,
+        };
+        const retry = await supabase
+          .from("schedules")
+          .insert(fallbackPayload)
+          .select();
+        inserted = retry.data;
+        error = retry.error;
+      }
 
       if (error) {
         alert("등록 실패: " + error.message);
       } else {
+        if (inserted && inserted[0]?.id) {
+          setLocalImportant(inserted[0].id, quickIsImportant);
+        }
         setQuickTitle("");
         setQuickTime("");
+        setQuickIsImportant(false);
         fetchSchedules();
       }
     } finally {
@@ -370,6 +407,17 @@ export default function HomePage() {
       >
         <span className={`w-1.5 h-1.5 rounded-full ${cat.dot}`} />
         {cat.name}
+      </span>
+    );
+  };
+
+  const renderImportantBadge = () => {
+    return (
+      <span
+        className="inline-flex items-center gap-1 text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-red-100 text-red-700 border border-red-200 shrink-0 shadow-sm"
+      >
+        <span className="w-1.5 h-1.5 rounded-full bg-red-600" />
+        중요
       </span>
     );
   };
@@ -750,6 +798,19 @@ export default function HomePage() {
                   title="시작 시간 (비워두면 할 일로 등록)"
                 />
 
+                <label
+                  className="flex items-center gap-1 text-xs font-bold text-red-600 cursor-pointer select-none shrink-0 px-1.5 py-1 rounded hover:bg-red-50 transition-colors"
+                  title="중요 일정으로 등록"
+                >
+                  <input
+                    type="checkbox"
+                    checked={quickIsImportant}
+                    onChange={(e) => setQuickIsImportant(e.target.checked)}
+                    className="w-3.5 h-3.5 rounded accent-red-600 cursor-pointer"
+                  />
+                  중요
+                </label>
+
                 <button
                   type="submit"
                   disabled={quickLoading}
@@ -1109,6 +1170,7 @@ export default function HomePage() {
                                             할일
                                           </span>
                                         )}
+                                        {item.is_important && renderImportantBadge()}
                                         {renderCategoryBadge(item.category)}
 
                                         {/* 일정 제목 글자 크기는 가장 가독성 높은 text-sm~base로 고정 */}
@@ -1229,6 +1291,7 @@ export default function HomePage() {
                               className="cursor-pointer hover:opacity-80 transition-opacity flex-1 min-w-0"
                             >
                               <div className="flex items-center gap-1.5 flex-wrap">
+                                {item.is_important && renderImportantBadge()}
                                 {renderCategoryBadge(item.category)}
                                 <span
                                   className={`text-sm font-medium ${
@@ -1301,6 +1364,7 @@ export default function HomePage() {
                                 <span className="text-[11px] font-bold text-[#8C6D58] bg-[#F7F2EC] px-1.5 py-0.5 rounded">
                                   {item.start_time}
                                 </span>
+                                {item.is_important && renderImportantBadge()}
                                 {renderCategoryBadge(item.category)}
                                 <span
                                   className={`text-sm font-medium ${
