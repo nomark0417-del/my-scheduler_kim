@@ -17,18 +17,14 @@ import {
 
 export default function NewSchedulePage() {
   const router = useRouter();
-
   const [editId, setEditId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [date, setDate] = useState("");
   const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
   const [category, setCategory] = useState("업무");
-
-  // 카테고리 추가 및 수정 상태
   const [editingOriginalName, setEditingOriginalName] = useState<string | null>(null);
   const [catInputName, setCatInputName] = useState("");
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
-
   const [hasTime, setHasTime] = useState(false);
   const [startTime, setStartTime] = useState("09:00");
   const [isImportant, setIsImportant] = useState(false);
@@ -36,20 +32,16 @@ export default function NewSchedulePage() {
   const [loading, setLoading] = useState(false);
   const [fetchingData, setFetchingData] = useState(false);
 
-  // [핵심 해결] 마운트 및 URL 파라미터 감지 시 상태 완벽 리셋
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const paramDate = params.get("date");
     const paramEditId = params.get("editId");
-
     const loaded = loadStoredCategories();
     setCategories(loaded);
 
     if (paramEditId) {
-      // 수정 모드: 해당 ID의 일정 정보 불러오기
       setEditId(paramEditId);
       setFetchingData(true);
-
       async function fetchExistingSchedule() {
         const { data, error } = await supabase
           .from("schedules")
@@ -62,7 +54,8 @@ export default function NewSchedulePage() {
           setDate(data.date || "");
           setCategory(data.category || (loaded[0]?.name ?? "업무"));
           const impMap = getLocalImportantMap();
-          setIsImportant(data.is_important ?? Boolean(impMap[paramEditId]));
+          // TS2538 방어 코드: paramEditId가 null이 아님을 보장
+          setIsImportant(data.is_important ?? Boolean(paramEditId ? impMap[paramEditId] : false));
           if (data.start_time) {
             setHasTime(true);
             setStartTime(data.start_time);
@@ -72,15 +65,13 @@ export default function NewSchedulePage() {
           }
           setMemo(data.memo || "");
         } else {
-          alert("일정 정보를 불러오지 못했습니다.");
+          alert("일정을 불러올 수 없습니다.");
           router.push("/");
         }
         setFetchingData(false);
       }
-
       fetchExistingSchedule();
     } else {
-      // 새 일정 추가 모드: 무조건 모든 필드를 빈 상태로 초기화!
       setEditId(null);
       setTitle("");
       setMemo("");
@@ -89,7 +80,6 @@ export default function NewSchedulePage() {
       setStartTime("09:00");
       setEditingOriginalName(null);
       setCatInputName("");
-
       if (paramDate) {
         setDate(paramDate);
       } else {
@@ -99,7 +89,6 @@ export default function NewSchedulePage() {
         const dd = String(now.getDate()).padStart(2, "0");
         setDate(`${yyyy}-${mm}-${dd}`);
       }
-
       if (loaded.length > 0) {
         setCategory(loaded[0].name);
       }
@@ -133,10 +122,9 @@ export default function NewSchedulePage() {
   const handleSaveCategory = async () => {
     const trimmed = catInputName.trim();
     if (!trimmed) {
-      alert("카테고리 이름을 입력해 주세요.");
+      alert("카테고리 이름을 입력해주세요.");
       return;
     }
-
     const chosenPalette = COLOR_PALETTE[selectedColorIdx] || COLOR_PALETTE[0];
     const newCatItem: CategoryItem = {
       name: trimmed,
@@ -144,7 +132,6 @@ export default function NewSchedulePage() {
       text: chosenPalette.text,
       dot: chosenPalette.dot,
     };
-
     if (editingOriginalName) {
       if (
         trimmed !== editingOriginalName &&
@@ -153,13 +140,11 @@ export default function NewSchedulePage() {
         alert("이미 존재하는 카테고리 이름입니다.");
         return;
       }
-
       const updated = categories.map((c) =>
         c.name === editingOriginalName ? newCatItem : c
       );
       saveCategoriesToStorage(updated);
       setCategory(trimmed);
-
       if (trimmed !== editingOriginalName) {
         const {
           data: { user },
@@ -172,7 +157,6 @@ export default function NewSchedulePage() {
             .eq("category", editingOriginalName);
         }
       }
-
       setEditingOriginalName(null);
       setCatInputName("");
     } else {
@@ -180,7 +164,6 @@ export default function NewSchedulePage() {
         alert("이미 존재하는 카테고리 이름입니다.");
         return;
       }
-
       const updated = [...categories, newCatItem];
       saveCategoriesToStorage(updated);
       setCategory(trimmed);
@@ -191,15 +174,12 @@ export default function NewSchedulePage() {
 
   const handleDeleteCategory = (targetName: string) => {
     if (categories.length <= 1) {
-      alert("최소 1개의 카테고리는 남아있어야 합니다.");
+      alert("카테고리는 최소 1개 이상 유지되어야 합니다.");
       return;
     }
-
     if (!confirm(`'${targetName}' 카테고리를 삭제하시겠습니까?`)) return;
-
     const updated = categories.filter((c) => c.name !== targetName);
     saveCategoriesToStorage(updated);
-
     if (category === targetName && updated.length > 0) {
       setCategory(updated[0].name);
     }
@@ -210,7 +190,7 @@ export default function NewSchedulePage() {
   };
 
   const handleResetCategories = () => {
-    if (!confirm("기본 카테고리로 초기화할까요?")) return;
+    if (!confirm("카테고리를 기본값으로 초기화하시겠습니까?")) return;
     saveCategoriesToStorage(DEFAULT_CATEGORIES);
     setCategory(DEFAULT_CATEGORIES[0].name);
     setEditingOriginalName(null);
@@ -219,25 +199,20 @@ export default function NewSchedulePage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
     if (!title.trim()) {
-      alert("일정 제목을 입력해 주세요.");
+      alert("제목을 입력해주세요.");
       return;
     }
-
     setLoading(true);
-
     try {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-
       if (!user) {
-        alert("로그인 세션이 만료되었습니다. 다시 로그인해 주세요.");
+        alert("로그인이 필요합니다.");
         router.push("/login");
         return;
       }
-
       const payload = {
         title: title.trim(),
         date,
@@ -246,14 +221,12 @@ export default function NewSchedulePage() {
         memo: memo.trim() ? memo.trim() : null,
         is_important: isImportant,
       };
-
       if (editId) {
         let { error } = await supabase
           .from("schedules")
           .update(payload)
           .eq("id", editId)
           .eq("user_id", user.id);
-
         if (error && error.message?.includes("is_important")) {
           const fallbackPayload = {
             title: title.trim(),
@@ -269,15 +242,10 @@ export default function NewSchedulePage() {
             .eq("user_id", user.id);
           error = retry.error;
         }
-
         if (error) {
           alert("수정 실패: " + error.message);
         } else {
           setLocalImportant(editId, isImportant);
-          setTitle("");
-          setMemo("");
-          setIsImportant(false);
-          setHasTime(false);
           router.push("/");
           router.refresh();
         }
@@ -290,7 +258,6 @@ export default function NewSchedulePage() {
             is_completed: false,
           })
           .select();
-
         if (error && error.message?.includes("is_important")) {
           const fallbackPayload = {
             title: title.trim(),
@@ -310,23 +277,18 @@ export default function NewSchedulePage() {
           inserted = retry.data;
           error = retry.error;
         }
-
         if (error) {
           alert("등록 실패: " + error.message);
         } else {
           if (inserted && inserted[0]?.id) {
             setLocalImportant(inserted[0].id, isImportant);
           }
-          setTitle("");
-          setMemo("");
-          setIsImportant(false);
-          setHasTime(false);
           router.push("/");
           router.refresh();
         }
       }
-    } catch (err) {
-      alert("오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
+    } catch {
+      alert("오류가 발생했습니다.");
     } finally {
       setLoading(false);
     }
@@ -335,7 +297,7 @@ export default function NewSchedulePage() {
   if (fetchingData) {
     return (
       <main className="min-h-screen bg-[#FBF9F5] text-[#2D2A26] flex items-center justify-center font-sans">
-        <p className="text-sm font-medium text-[#8C827A]">일정 정보를 불러오는 중...</p>
+        <p className="text-sm font-medium text-[#8C827A]">일정을 불러오는 중입니다...</p>
       </main>
     );
   }
@@ -349,22 +311,20 @@ export default function NewSchedulePage() {
               {editId ? "Edit Schedule" : "New Entry"}
             </span>
             <h1 className="text-2xl font-bold tracking-tight text-[#23201D]">
-              {editId ? "일정 내용 수정" : "새 일정 기록"}
+              {editId ? "일정 수정" : "새 일정 등록"}
             </h1>
           </div>
           <Link
             href="/"
             className="text-xs font-medium text-[#736B63] hover:text-[#23201D] border border-[#DDD6CC] px-3 py-1.5 rounded-lg transition-colors"
           >
-            닫기
+            취소하고 돌아가기
           </Link>
         </div>
-
         <form onSubmit={handleSubmit} className="mt-6 space-y-6">
-          {/* 1. 날짜 */}
           <div>
             <label className="block text-xs font-bold tracking-wider text-[#736B63] uppercase mb-2">
-              날짜 선택 <span className="text-[#8C6D58]">*</span>
+              날짜 <span className="text-[#8C6D58]">*</span>
             </label>
             <input
               type="date"
@@ -375,21 +335,19 @@ export default function NewSchedulePage() {
             />
           </div>
 
-          {/* 2. 카테고리 선택 및 관리 */}
           <div className="bg-[#F7F4EE] p-4 rounded-2xl border border-[#EBE5DC] space-y-4">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold tracking-wider text-[#59524C] uppercase">
-                카테고리 선택 · 수정 · 삭제
+                카테고리 선택
               </label>
               <button
                 type="button"
                 onClick={handleResetCategories}
                 className="text-[11px] text-[#8C827A] hover:text-[#23201D] underline"
               >
-                기본값 초기화
+                기본값 복원
               </button>
             </div>
-
             <div className="flex flex-wrap gap-2">
               {categories.map((cat) => {
                 const isSelected = category === cat.name;
@@ -410,7 +368,6 @@ export default function NewSchedulePage() {
                       <span className={`w-2 h-2 rounded-full ${cat.dot}`} />
                       {cat.name}
                     </button>
-
                     <button
                       type="button"
                       onClick={() => startEditCategory(cat)}
@@ -418,25 +375,23 @@ export default function NewSchedulePage() {
                     >
                       수정
                     </button>
-
                     <button
                       type="button"
                       onClick={() => handleDeleteCategory(cat.name)}
                       className="px-2 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50 rounded-r-xl border-l border-[#DDD6CC]"
                     >
-                      ×
+                      ✕
                     </button>
                   </div>
                 );
               })}
             </div>
-
             <div className="pt-3 border-t border-[#E5DEC9] space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-[#403B35]">
                   {editingOriginalName
-                    ? `✎ '${editingOriginalName}' 이름·색상 변경 중`
-                    : "+ 새 카테고리 만들기"}
+                    ? `선택한 '${editingOriginalName}' 수정`
+                    : "+ 새 카테고리 추가"}
                 </span>
                 {editingOriginalName && (
                   <button
@@ -451,7 +406,6 @@ export default function NewSchedulePage() {
                   </button>
                 )}
               </div>
-
               <div className="flex items-center gap-1.5 flex-wrap">
                 {COLOR_PALETTE.map((pal, idx) => (
                   <button
@@ -471,14 +425,13 @@ export default function NewSchedulePage() {
                   </button>
                 ))}
               </div>
-
               <div className="flex gap-2">
                 <input
                   type="text"
                   placeholder={
                     editingOriginalName
-                      ? "바꿀 카테고리 이름 입력"
-                      : "새 카테고리 이름 입력"
+                      ? "수정할 카테고리 이름"
+                      : "새 카테고리 이름"
                   }
                   value={catInputName}
                   onChange={(e) => setCatInputName(e.target.value)}
@@ -489,13 +442,12 @@ export default function NewSchedulePage() {
                   onClick={handleSaveCategory}
                   className="px-4 py-2 text-xs font-bold text-white bg-[#8C6D58] hover:bg-[#735846] rounded-xl transition-colors"
                 >
-                  {editingOriginalName ? "변경 저장" : "카테고리 추가"}
+                  {editingOriginalName ? "수정 완료" : "추가"}
                 </button>
               </div>
             </div>
           </div>
 
-          {/* 중요 일정 지정 */}
           <div
             className={`p-4 rounded-2xl border transition-all cursor-pointer ${
               isImportant
@@ -522,10 +474,10 @@ export default function NewSchedulePage() {
                 </span>
                 <div>
                   <span className="text-sm font-bold text-[#403B35] block">
-                    중요 일정으로 지정
+                    중요 일정 표시
                   </span>
                   <span className="text-xs text-[#8C827A]">
-                    체크 시 요일 그리드에서 카테고리 앞에 붉은색 &apos;중요&apos; 배지가 표시됩니다.
+                    체크하면 목록에서 빨간색 &apos;중요&apos; 뱃지가 붙습니다.
                   </span>
                 </div>
               </div>
@@ -542,31 +494,29 @@ export default function NewSchedulePage() {
             </div>
           </div>
 
-          {/* 3. 제목 (완전 리셋 보장) */}
           <div>
             <label className="block text-xs font-bold tracking-wider text-[#736B63] uppercase mb-2">
-              일정 내용 <span className="text-[#8C6D58]">*</span>
+              일정 제목 <span className="text-[#8C6D58]">*</span>
             </label>
             <input
               type="text"
               required
               autoFocus
-              placeholder="예: 주간 기획 회의, 장보기"
+              placeholder="예: 프로젝트 기획 회의"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="w-full text-lg px-4 py-3.5 rounded-xl border border-[#DDD6CC] bg-[#FBF9F5] focus:bg-white focus:outline-none focus:border-[#2D2A26] placeholder:text-[#A8A196]"
             />
           </div>
 
-          {/* 4. 시작 시간 */}
           <div className="bg-[#F7F4EE] p-4 rounded-2xl border border-[#EBE5DC]">
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-sm font-bold text-[#403B35] block">
-                  시작 시간 지정
+                  시간 지정
                 </span>
                 <span className="text-xs text-[#8C827A]">
-                  체크 해제 시 시간 없는 할 일로 등록됩니다.
+                  체크 해제 시 하루 종일(To-Do) 목록에 표시됩니다.
                 </span>
               </div>
               <input
@@ -577,7 +527,6 @@ export default function NewSchedulePage() {
                 className="w-4 h-4 rounded accent-[#2D2A26] cursor-pointer"
               />
             </div>
-
             {hasTime && (
               <div className="mt-3 pt-3 border-t border-[#E8E2D8]">
                 <input
@@ -590,14 +539,13 @@ export default function NewSchedulePage() {
             )}
           </div>
 
-          {/* 5. 메모 */}
           <div>
             <label className="block text-xs font-bold tracking-wider text-[#736B63] uppercase mb-2">
               메모 <span className="text-[10px] font-normal text-[#A39B91]">(선택)</span>
             </label>
             <textarea
               rows={3}
-              placeholder="참고사항이나 준비물을 적어두세요."
+              placeholder="상세 내용이나 준비사항을 적어두세요."
               value={memo}
               onChange={(e) => setMemo(e.target.value)}
               className="w-full text-base px-4 py-3 rounded-xl border border-[#DDD6CC] bg-[#FBF9F5] focus:bg-white focus:outline-none focus:border-[#2D2A26] placeholder:text-[#A8A196] resize-none"
@@ -616,7 +564,7 @@ export default function NewSchedulePage() {
               disabled={loading}
               className="w-2/3 py-3.5 text-center text-white bg-[#2D2A26] hover:bg-[#1E1C1A] disabled:bg-[#8C827A] font-bold text-base rounded-xl shadow-md transition-all"
             >
-              {loading ? "저장 중..." : editId ? "수정 완료" : "일정 저장"}
+              {loading ? "저장 중..." : editId ? "수정 완료" : "일정 등록"}
             </button>
           </div>
         </form>
